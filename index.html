@@ -14,7 +14,7 @@
         #controlHeader { flex-shrink: 0; }
         #editorPanel { min-height: 0; }
         #outputPanel { display: flex; flex-direction: column; flex-shrink: 0;
-            min-height: 0; max-height: 60vh; max-height: 60dvh; }
+            min-height: 0; max-height: 45vh; max-height: 45dvh; }
         #outputPanel > :not(#outputPanelBody) { flex-shrink: 0; }
         #outputPanelBody { min-height: 0; overflow-y: auto;
             overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -27,6 +27,12 @@
             #outputPanelBody { overflow: visible; }
             #canvasWrapper { max-height: none; }
         }
+        #mainCanvas { touch-action: none; cursor: default; }
+        #mainCanvas:focus-visible { outline: 3px solid #4f46e5; outline-offset: 3px; }
+        .comp-panel[data-selected="true"] { outline: 3px solid #4f46e5; outline-offset: -2px; }
+        .nudge-pad { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+        .nudge-pad button { min-width: 32px; min-height: 30px; padding: 3px 8px; border: 1px solid #a5b4fc; border-radius: 5px; background: white; color: #3730a3; font-weight: bold; }
+        .nudge-pad button:hover { background: #e0e7ff; }
         canvas { max-width: 100%; height: auto; object-fit: contain; }
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
@@ -48,10 +54,11 @@
         <!-- 滾動控制區 -->
         <div id="editorPanel" class="p-4 flex-1 overflow-y-auto space-y-4">
             
+            <div class="flex items-center gap-2 pt-1"><span class="text-lg font-black text-indigo-800">① 編字</span><span class="text-xs text-slate-500">選範本或上傳部件圖，再調整每個部件</span></div>
             <!-- ⭐ 範本管理區 -->
             <div class="bg-amber-50 p-3 rounded-lg border border-amber-200 shadow-sm">
-                <label class="block text-sm font-bold text-amber-900 mb-1">⭐ 1. 載入或儲存字形範本</label>
-                <select id="templateSelect" class="w-full p-2 border border-amber-300 rounded-md bg-white focus:ring-amber-500 font-bold mb-2">
+                <label class="block text-sm font-bold text-amber-900 mb-1">⭐ 儲存與備份 <span class="text-xs font-normal text-amber-700">（要打開某個字，請從「進階設定 → 課次庫」點選）</span></label>
+                <select id="templateSelect" class="hidden w-full p-2 border border-amber-300 rounded-md bg-white focus:ring-amber-500 font-bold mb-2">
                     <!-- 選項動態生成 -->
                 </select>
                 <div class="flex gap-2">
@@ -64,99 +71,14 @@
                 </div>
                 <div class="grid grid-cols-3 gap-2 mt-2">
                     <button type="button" id="btnExportBackup" class="bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold py-2 rounded shadow-sm">⬇ 匯出備份</button>
-                    <label class="bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold py-2 rounded shadow-sm text-center cursor-pointer">⬆ 匯入備份<input type="file" id="backupFileInput" accept="application/json,.json" class="hidden"></label>
+                    <label class="bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold py-2 rounded shadow-sm text-center cursor-pointer">⬆ 匯入備份<input type="file" id="backupFileInput" accept="application/json,.json" multiple class="hidden"></label>
                     <button type="button" id="btnClearWorkspace" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold py-2 rounded shadow-sm">🧹 清空暫存</button>
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-2">
-                    <p class="text-[10px] text-amber-700 leading-relaxed">現在會自動保存目前畫面、課次、列印清單與已上傳部件圖片。建議仍定期匯出備份，避免更換瀏覽器或清除網站資料時遺失。</p>
-                    <span id="autosaveStatus" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full whitespace-nowrap">💾 自動保存已啟用</span>
+                    <p class="text-xs text-amber-700 leading-relaxed">現在會自動保存目前畫面、課次、列印清單與已上傳部件圖片。建議仍定期匯出備份，避免更換瀏覽器或清除網站資料時遺失。匯入備份會「合併」課次，不會蓋掉其他課；可一次選多個備份檔。</p>
+                    <span id="autosaveStatus" class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full whitespace-nowrap">💾 自動保存已啟用</span>
                 </div>
             </div>
-
-            <!-- 📚 課次生字收藏庫 -->
-            <div class="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-sm">
-                <div class="flex items-center justify-between gap-2 mb-2">
-                    <label class="block text-sm font-bold text-violet-900">📚 課次生字收藏庫</label>
-                    <span class="text-[10px] text-violet-500">自動保存在此瀏覽器，可另行匯出備份</span>
-                </div>
-                <div class="flex gap-2 mb-2">
-                    <input type="text" id="lessonNameInput" class="flex-1 min-w-0 p-2 border border-violet-300 rounded bg-white text-sm font-bold" placeholder="例如：第1課">
-                    <button type="button" id="btnCreateLesson" class="bg-violet-600 hover:bg-violet-700 text-white px-3 rounded font-bold text-xs whitespace-nowrap">＋ 建立課次</button>
-                </div>
-                <div class="flex gap-2 mb-2">
-                    <select id="lessonSelect" class="flex-1 min-w-0 p-2 border border-violet-300 rounded bg-white text-sm font-bold"></select>
-                    <button type="button" id="btnAddCurrentToLesson" class="bg-amber-500 hover:bg-amber-600 text-white px-3 rounded font-bold text-xs whitespace-nowrap">⭐ 收藏目前生字</button>
-                </div>
-                <div id="lessonWordList" class="grid grid-cols-5 lg:grid-cols-7 xl:grid-cols-9 gap-1.5 max-h-40 overflow-y-auto bg-white border border-violet-200 rounded p-2 mb-2"></div>
-
-                <div class="grid grid-cols-[1fr_auto] gap-2 mb-2 sticky top-0 z-10 bg-violet-50 py-1">
-                    <button type="button" id="btnQuickAddSelectedLessonWords" class="bg-violet-600 hover:bg-violet-700 text-white py-2.5 px-3 rounded font-bold text-sm shadow">➕ 勾選完成，直接加入列印／學習單清單</button>
-                    <span id="lessonCheckedCount" class="self-center bg-white border border-violet-200 text-violet-700 rounded px-3 py-2 text-xs font-bold whitespace-nowrap">已勾 0 字</span>
-                </div>
-                <div class="mb-2 p-2 bg-emerald-50 border border-emerald-200 rounded-lg">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <button type="button" id="btnBuildOneStudentLesson" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded font-bold text-sm shadow">✂️ 建立「勾選生字・多人分行」</button>
-                        <button type="button" id="btnBuildFullLesson" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 px-3 rounded font-bold text-sm shadow">📚 建立「全課生字・多人分行」</button>
-                    </div>
-                    <div class="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-                            <div class="grid grid-cols-[auto_1fr] gap-2 items-center bg-white border border-violet-200 rounded-lg px-2 py-1.5">
-                                <label class="text-xs font-bold text-violet-800 whitespace-nowrap">🧑‍🎓 學生總數</label>
-                                <div class="flex items-center gap-1.5 justify-end">
-                                    <button type="button" id="btnTopStudentsMinus" class="w-7 h-7 rounded-full bg-violet-100 hover:bg-violet-200 text-violet-900 font-bold">−</button>
-                                    <input type="number" id="topStudentCount" min="1" max="20" value="1" class="w-16 p-1.5 border border-violet-300 rounded bg-white text-sm font-bold text-center">
-                                    <button type="button" id="btnTopStudentsPlus" class="w-7 h-7 rounded-full bg-violet-100 hover:bg-violet-200 text-violet-900 font-bold">＋</button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-[auto_1fr] gap-2 items-center bg-white border border-amber-200 rounded-lg px-2 py-1.5">
-                                <label class="text-xs font-bold text-amber-800 whitespace-nowrap">🎲 隨機學生數</label>
-                                <input type="number" id="transparentShuffleStudentCount" min="0" value="0" class="w-full p-1.5 border border-amber-300 rounded bg-white text-sm font-bold text-center">
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between gap-2 mb-2 px-1">
-                            <span class="text-[10px] text-amber-700">可在這裡直接設定總人數，不必再往下找「學生人數」。</span>
-                            <span id="shuffleStudentSummary" class="text-[11px] font-bold text-amber-800 whitespace-nowrap">正常 1 人＋隨機 0 人</span>
-                        </div>
-                        <div class="grid grid-cols-[1fr_auto] gap-2 mt-2">
-                            <button type="button" id="btnShuffleTransparentParts" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 rounded font-bold text-xs shadow">🎲 套用／重新隨機排列</button>
-                            <button type="button" id="btnResetTransparentOrder" class="bg-white hover:bg-amber-50 text-amber-700 border border-amber-300 py-2 px-3 rounded font-bold text-xs whitespace-nowrap">↩ 全部原順序</button>
-                        </div>
-                        <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px]">
-                            <span class="text-amber-700">例如：學生總數 4、隨機學生數 2 → 前 2 位正常順序，後 2 位透明部件各自隨機；白底與學習單順序不變。</span>
-                            <span id="shufflePartsBadge" class="bg-slate-100 border border-slate-300 text-slate-600 font-bold px-2 py-1 rounded-full whitespace-nowrap">全部順序排列</span>
-                        </div>
-                    </div>
-                    <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px]">
-                        <span class="text-emerald-700">左：只用目前勾選的生字；右：使用本課收藏的全部生字。兩種模式都會依學生分行排列。</span>
-                        <span id="rowModeBadge" class="hidden bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold px-2 py-1 rounded-full whitespace-nowrap">✓ 多人分行模式</span>
-                    </div>
-                </div>
-
-                <details class="mb-2 bg-white border border-amber-200 rounded-lg">
-                    <summary class="cursor-pointer px-2.5 py-2 text-xs font-bold text-amber-800 bg-amber-50 rounded-lg">📥 從所有已儲存生字加入本課</summary>
-                    <div class="p-2 space-y-2">
-                        <input type="text" id="allWordSearch" class="w-full p-1.5 border border-amber-300 rounded text-xs" placeholder="搜尋生字…">
-                        <div id="allSavedWordList" class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-36 overflow-y-auto bg-white border border-amber-100 rounded p-2"></div>
-                        <div class="grid grid-cols-3 gap-2">
-                            <button type="button" id="btnSelectAllSaved" class="bg-white hover:bg-amber-50 text-amber-700 border border-amber-300 py-1.5 rounded font-bold text-xs">☑ 全選顯示</button>
-                            <button type="button" id="btnClearSavedChecks" class="bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 py-1.5 rounded font-bold text-xs">□ 取消勾選</button>
-                            <button type="button" id="btnAddSavedToLesson" class="bg-amber-500 hover:bg-amber-600 text-white py-1.5 rounded font-bold text-xs">＋ 加入本課</button>
-                        </div>
-                        <p class="text-[10px] text-amber-700">可直接勾選以前已儲存的生字加入目前課次，不必逐字載入。生字可同時收藏在不同課次。</p>
-                    </div>
-                </details>
-
-                <div class="grid grid-cols-3 gap-2">
-                    <button type="button" id="btnSelectAllLesson" class="bg-white hover:bg-violet-100 text-violet-700 border border-violet-300 py-1.5 rounded font-bold text-xs">☑ 全選本課</button>
-                    <button type="button" id="btnClearLessonChecks" class="bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 py-1.5 rounded font-bold text-xs">□ 取消勾選</button>
-                    <button type="button" id="btnDeleteLesson" class="bg-white hover:bg-red-50 text-red-600 border border-red-200 py-1.5 rounded font-bold text-xs">🗑 刪除課次</button>
-                </div>
-                <button type="button" id="btnAddSelectedLessonWords" class="w-full mt-2 bg-violet-100 hover:bg-violet-200 text-violet-800 border border-violet-300 py-2 rounded font-bold text-xs">➕ 將勾選生字一次加入列印／學習單清單</button>
-                <p class="text-[10px] text-violet-600 mt-2 leading-relaxed">提示：點生字名稱可立即載入修改；勾選多個字後可一次加入清單。既有範本會自動放進「未分類」。</p>
-            </div>
-
-            <hr class="border-gray-200">
-
             <!-- 📦 批次上傳部件 -->
             <div class="bg-cyan-50 p-3 rounded-lg border border-cyan-200 shadow-sm">
                 <label class="block text-sm font-bold text-cyan-900 mb-2">📦 一次上傳一個生字的所有部件</label>
@@ -177,27 +99,25 @@
                     🖼️ 選擇多張部件圖片
                     <input type="file" id="batchFiles" accept="image/*" multiple class="hidden">
                 </label>
-                <p id="batchUploadStatus" class="text-[10px] text-cyan-700 mt-2 leading-relaxed">
+                <p id="batchUploadStatus" class="text-xs text-cyan-700 mt-2 leading-relaxed">
                     可一次選取多張圖片。系統會依檔名排序，建議命名為 01_底.png、02_部件.png、03_部件.png；圖片以透明背景 PNG 效果最佳。
                 </p>
             </div>
-
             <!-- 部件控制區 -->
             <div id="componentsContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-3">
                 <!-- 動態部件會插入這裡 -->
             </div>
             
             <!-- 新增部件按鈕 -->
-            <button type="button" id="btnAddComp" class="w-full mt-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-2.5 rounded-lg border-2 border-indigo-300 border-dashed transition-colors flex justify-center items-center gap-1">
+            <button type="button" id="btnAddComp" class="w-full mt-2 bg-white hover:bg-indigo-50 text-indigo-700 font-bold py-2.5 rounded-lg border-2 border-indigo-400 transition-colors flex justify-center items-center gap-1">
                 ➕ 新增一個部件
             </button>
-
             <hr class="border-gray-200">
-
+            <div class="flex items-center gap-2 pt-1"><span class="text-lg font-black text-indigo-800">② 列印清單</span><span class="text-xs text-slate-500">決定要印哪些字、印幾套、幾位學生</span></div>
             <!-- 🛒 混搭列印清單 -->
             <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200 shadow-inner">
                 <div class="flex justify-between items-center mb-3">
-                    <label class="block text-base font-bold text-indigo-900">📋 2. 混搭列印清單</label>
+                    <label class="block text-base font-bold text-indigo-900">📋 混搭列印清單</label>
                 </div>
                 
                 <div class="flex gap-2 mb-3">
@@ -221,9 +141,9 @@
                             oninput="renderQueueUI()">
                         <button type="button" onclick="changeStudents(1)" class="w-7 h-7 rounded-full bg-violet-200 hover:bg-violet-300 text-violet-900 font-bold text-base flex items-center justify-center leading-none">＋</button>
                         <span class="text-xs text-violet-600 font-bold">位</span>
-                        <span class="text-[10px] text-violet-500 ml-auto">列印時自動乘以此倍數</span>
+                        <span class="text-xs text-violet-500 ml-auto">列印時自動乘以此倍數</span>
                     </div>
-                    <p id="studentHint" class="text-[10px] text-violet-600 mt-1 hidden">
+                    <p id="studentHint" class="text-xs text-violet-600 mt-1 hidden">
                         ✅ 目前清單數量會自動 ×<span id="studentHintNum">1</span>，用量已換算如下。
                     </p>
                 </div>
@@ -249,12 +169,91 @@
                     </div>
                     <p id="queueWarning" class="text-xs text-red-600 font-bold hidden mt-1">⚠️ 警告：白色底貼超過單張 70 格會自動換頁；透明紙也會依安全邊界後的每頁容量自動換頁。</p>
                 </div>
+            </div>
 
+            <!-- ⚙️ 進階設定（預設收合） -->
+            <details id="advancedSettings" class="bg-white border-2 border-slate-300 rounded-lg">
+                <summary class="cursor-pointer px-3 py-2.5 text-sm font-bold text-slate-700 hover:text-indigo-700">⚙️ 進階設定（課次庫／多人分行／隨機學生／補空白／邊界校正）</summary>
+                <div class="p-3 space-y-4">
+            <!-- 📚 課次生字收藏庫 -->
+            <div class="bg-violet-50 p-3 rounded-lg border border-violet-200 shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <label class="block text-sm font-bold text-violet-900">📚 課次生字收藏庫</label>
+                    <span class="text-xs text-violet-500">自動保存在此瀏覽器，可另行匯出備份；建立全課／勾選多人分行會接在目前列印清單後面，可多課一起印</span>
+                </div>
+                <div class="flex gap-2 mb-2">
+                    <input type="text" id="lessonNameInput" class="flex-1 min-w-0 p-2 border border-violet-300 rounded bg-white text-sm font-bold" placeholder="例如：第1課">
+                    <button type="button" id="btnCreateLesson" class="bg-violet-600 hover:bg-violet-700 text-white px-3 rounded font-bold text-xs whitespace-nowrap">＋ 建立課次</button>
+                </div>
+                <div class="flex gap-2 mb-2">
+                    <select id="lessonSelect" class="flex-1 min-w-0 p-2 border border-violet-300 rounded bg-white text-sm font-bold"></select>
+                    <button type="button" id="btnAddCurrentToLesson" class="bg-amber-500 hover:bg-amber-600 text-white px-3 rounded font-bold text-xs whitespace-nowrap">⭐ 收藏目前生字</button>
+                </div>
+                <div id="lessonWordList" class="grid grid-cols-5 lg:grid-cols-7 xl:grid-cols-9 gap-1.5 max-h-40 overflow-y-auto bg-white border border-violet-200 rounded p-2 mb-2"></div>
+
+                <div class="grid grid-cols-[1fr_auto] gap-2 mb-2 sticky top-0 z-10 bg-violet-50 py-1">
+                    <button type="button" id="btnQuickAddSelectedLessonWords" class="bg-violet-600 hover:bg-violet-700 text-white py-2.5 px-3 rounded font-bold text-sm shadow">➕ 勾選完成，直接加入列印／學習單清單</button>
+                    <span id="lessonCheckedCount" class="self-center bg-white border border-violet-200 text-violet-700 rounded px-3 py-2 text-xs font-bold whitespace-nowrap">已勾 0 字</span>
+                </div>
+                <div class="mb-2 p-2 bg-emerald-50 border border-emerald-200 rounded-lg">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button type="button" id="btnBuildOneStudentLesson" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 px-3 rounded font-bold text-sm shadow">✂️ 建立「勾選生字・多人分行」</button>
+                        <button type="button" id="btnBuildFullLesson" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 px-3 rounded font-bold text-sm shadow">📚 建立「全課生字・多人分行」</button>
+                    </div>
+                    <div class="mt-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                            <div class="grid grid-cols-[auto_1fr] gap-2 items-center bg-white border border-amber-200 rounded-lg px-2 py-1.5">
+                                <label class="text-xs font-bold text-amber-800 whitespace-nowrap">🎲 隨機學生數</label>
+                                <input type="number" id="transparentShuffleStudentCount" min="0" value="0" class="w-full p-1.5 border border-amber-300 rounded bg-white text-sm font-bold text-center">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 mb-2 px-1">
+                            <span class="text-xs text-amber-700">學生總數請在「② 列印清單」設定（全站只有一個人數設定）。</span>
+                            <span id="shuffleStudentSummary" class="text-xs font-bold text-amber-800 whitespace-nowrap">正常 1 人＋隨機 0 人</span>
+                        </div>
+                        <div class="grid grid-cols-[1fr_auto] gap-2 mt-2">
+                            <button type="button" id="btnShuffleTransparentParts" class="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 rounded font-bold text-xs shadow">🎲 套用／重新隨機排列</button>
+                            <button type="button" id="btnResetTransparentOrder" class="bg-white hover:bg-amber-50 text-amber-700 border border-amber-300 py-2 px-3 rounded font-bold text-xs whitespace-nowrap">↩ 全部原順序</button>
+                        </div>
+                        <div class="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                            <span class="text-amber-700">例如：學生總數 4、隨機學生數 2 → 前 2 位正常順序，後 2 位透明部件各自隨機；白底與學習單順序不變。</span>
+                            <span id="shufflePartsBadge" class="bg-slate-100 border border-slate-300 text-slate-600 font-bold px-2 py-1 rounded-full whitespace-nowrap">全部順序排列</span>
+                        </div>
+                    </div>
+                    <div class="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                        <span class="text-emerald-700">左：只用目前勾選的生字；右：使用本課收藏的全部生字。兩種模式都會依學生分行排列。</span>
+                        <span id="rowModeBadge" class="hidden bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold px-2 py-1 rounded-full whitespace-nowrap">✓ 多人分行模式</span>
+                    </div>
+                </div>
+
+                <details class="mb-2 bg-white border border-amber-200 rounded-lg">
+                    <summary class="cursor-pointer px-2.5 py-2 text-xs font-bold text-amber-800 bg-amber-50 rounded-lg">📥 從所有已儲存生字加入本課</summary>
+                    <div class="p-2 space-y-2">
+                        <input type="text" id="allWordSearch" class="w-full p-1.5 border border-amber-300 rounded text-xs" placeholder="搜尋生字…">
+                        <div id="allSavedWordList" class="grid grid-cols-5 sm:grid-cols-7 gap-1.5 max-h-36 overflow-y-auto bg-white border border-amber-100 rounded p-2"></div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" id="btnSelectAllSaved" class="bg-white hover:bg-amber-50 text-amber-700 border border-amber-300 py-1.5 rounded font-bold text-xs">☑ 全選顯示</button>
+                            <button type="button" id="btnClearSavedChecks" class="bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 py-1.5 rounded font-bold text-xs">□ 取消勾選</button>
+                            <button type="button" id="btnAddSavedToLesson" class="bg-amber-500 hover:bg-amber-600 text-white py-1.5 rounded font-bold text-xs">＋ 加入本課</button>
+                        </div>
+                        <p class="text-xs text-amber-700">可直接勾選以前已儲存的生字加入目前課次，不必逐字載入。生字可同時收藏在不同課次。</p>
+                    </div>
+                </details>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" id="btnSelectAllLesson" class="bg-white hover:bg-violet-100 text-violet-700 border border-violet-300 py-1.5 rounded font-bold text-xs">☑ 全選本課</button>
+                    <button type="button" id="btnClearLessonChecks" class="bg-white hover:bg-gray-100 text-gray-600 border border-gray-300 py-1.5 rounded font-bold text-xs">□ 取消勾選</button>
+                    <button type="button" id="btnDeleteLesson" class="bg-white hover:bg-red-50 text-red-600 border border-red-200 py-1.5 rounded font-bold text-xs">🗑 刪除課次</button>
+                </div>
+                <button type="button" id="btnAddSelectedLessonWords" class="w-full mt-2 bg-violet-100 hover:bg-violet-200 text-violet-800 border border-violet-300 py-2 rounded font-bold text-xs">➕ 將勾選生字一次加入列印／學習單清單</button>
+                <p class="text-xs text-violet-600 mt-2 leading-relaxed">提示：點生字名稱可立即載入修改；勾選多個字後可一次加入清單。既有範本會自動放進「未分類」。</p>
+            </div>
+                <div class="bg-indigo-50 p-3 rounded-lg border border-indigo-200">
                 <!-- 📝 白色底紙剩餘格補印語詞 -->
                 <div class="mt-3 pt-3 border-t border-indigo-200">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <label for="fillerWords" class="text-sm font-bold text-amber-800">📝 空白格補印語詞</label>
-                        <span id="fillerStatus" class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">剩餘 70 格</span>
+                        <span id="fillerStatus" class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-full">剩餘 70 格</span>
                     </div>
                     <textarea id="fillerWords" rows="3" placeholder="每行輸入一個語詞，例如：
 早安
@@ -266,18 +265,17 @@
                             自動循環填滿白色底紙剩餘格
                         </label>
                     </div>
-                    <p class="text-[10px] text-amber-700 mt-1 leading-relaxed">可用換行、逗號、頓號或分號分隔。系統會先排生字底貼，再用語詞填剩餘格；語詞會自動縮放到標籤內。</p>
+                    <p class="text-xs text-amber-700 mt-1 leading-relaxed">可用換行、逗號、頓號或分號分隔。系統會先排生字底貼，再用語詞填剩餘格；語詞會自動縮放到標籤內。</p>
                 </div>
-
                 <!-- 💦 透明紙智慧補空白 -->
                 <div class="mt-3 pt-3 border-t border-indigo-200">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <label class="text-sm font-bold text-sky-800">💦 透明紙智慧補空白</label>
-                        <span id="transparentFillerStatus" class="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-1 rounded-full">剩餘 0 格</span>
+                        <span id="transparentFillerStatus" class="text-xs font-bold text-sky-700 bg-sky-100 px-2 py-1 rounded-full">剩餘 0 格</span>
                     </div>
                     <div class="grid grid-cols-1 gap-2">
                         <div class="border border-sky-300 rounded-lg p-2 bg-sky-50">
-                            <div class="text-[11px] font-bold text-sky-800 mb-2">可多選補空白素材（會混合輪流出現）</div>
+                            <div class="text-xs font-bold text-sky-800 mb-2">可多選補空白素材（會混合輪流出現）</div>
                             <div id="transparentFillerOptions" class="grid grid-cols-2 gap-2 text-[12px] text-sky-800 font-bold">
                                 <label class="flex items-center gap-1.5 bg-white border border-sky-200 rounded px-2 py-1 cursor-pointer"><input type="checkbox" class="transparent-filler-option w-4 h-4 accent-sky-600" value="radicals">高頻部件</label>
                                 <label class="flex items-center gap-1.5 bg-white border border-sky-200 rounded px-2 py-1 cursor-pointer"><input type="checkbox" class="transparent-filler-option w-4 h-4 accent-sky-600" value="rewards">鼓勵語</label>
@@ -289,8 +287,8 @@
                                 <label class="flex items-center gap-1.5 bg-white border border-sky-200 rounded px-2 py-1 cursor-pointer"><input type="checkbox" class="transparent-filler-option w-4 h-4 accent-sky-600" value="custom">自訂素材</label>
                             </div>
                             <div class="flex gap-2 mt-2">
-                                <button type="button" id="btnTransparentFillerQuickCute" class="flex-1 bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 rounded px-2 py-1 text-[11px] font-bold">快速勾選：可愛獎勵</button>
-                                <button type="button" id="btnTransparentFillerClear" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded px-2 py-1 text-[11px] font-bold">清空選項</button>
+                                <button type="button" id="btnTransparentFillerQuickCute" class="flex-1 bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 rounded px-2 py-1 text-xs font-bold">快速勾選：可愛獎勵</button>
+                                <button type="button" id="btnTransparentFillerClear" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded px-2 py-1 text-xs font-bold">清空選項</button>
                             </div>
                         </div>
                         <label class="flex items-center justify-center text-xs font-bold text-sky-800 cursor-pointer border border-sky-200 rounded-lg bg-white px-2 py-2">
@@ -302,12 +300,11 @@
 🐻
 🐰好棒
 已完成
-→" class="w-full mt-2 border border-sky-300 rounded-lg p-2 text-sm bg-sky-50 focus:ring-sky-400 resize-y hidden"></textarea>
-                    <div id="transparentPresetPreview" class="mt-2 text-[11px] text-sky-700 bg-white border border-sky-100 rounded-lg p-2 leading-relaxed">可勾選多種素材一起補空白；系統會交錯輪流排列，不會整頁都印成同一種圖案。也可加入自訂 emoji、獎勵語或常用符號。</div>
-                    <p class="text-[10px] text-sky-700 mt-1 leading-relaxed">系統會先排真正需要的透明部件，只利用最後一頁剩餘裁切格補素材，不會多開一張透明紙。每格仍維持 30 × 29.7 mm 與四角裁切記號；自訂素材也可直接輸入 emoji 或 emoji＋文字。</p>
+→" class="w-full mt-2 border border-sky-300 rounded-lg p-2 text-sm bg-sky-50 focus:ring-sky-400 resize-y"></textarea>
+                    <div id="transparentPresetPreview" class="mt-2 text-xs text-sky-700 bg-white border border-sky-100 rounded-lg p-2 leading-relaxed">可勾選多種素材一起補空白。相同的句子或圖案會排在一起，方便一次剪下來。也可加入自訂 emoji、獎勵語或常用符號。</div>
+                    <p class="text-xs text-sky-700 mt-1 leading-relaxed">請先在上面勾選素材，若要用自己的句子請勾選「自訂素材」並寫在輸入框裡（每行一句）。系統會先排真正需要的透明部件，再把剩餘空格依句子分組補上，同一句會連在一起，方便剪貼。每格是 25 × 25 mm。</p>
                 </div>
-            </div>
-
+                </div>
             <!-- ⚙️ 實體紙張列印微調 -->
             <div class="pb-4">
                 <details class="group">
@@ -320,7 +317,7 @@
                         <!-- A紙張設定 -->
                         <div class="space-y-2 pb-3 border-b border-gray-100">
                             <div class="flex justify-between items-center mb-1">
-                                <div><p class="font-bold text-pink-700">🌸 底字紙張：LD-8119（70格／30×29.7mm／無邊）</p><p class="text-[10px] text-pink-500 mt-0.5">網格固定貼齊 A4 邊緣；用「內容安全位移」避開印表機不可列印區。</p></div>
+                                <div><p class="font-bold text-pink-700">🌸 底字紙張：LD-8119（70格／30×29.7mm／無邊）</p><p class="text-xs text-pink-500 mt-0.5">網格固定貼齊 A4 邊緣；用「內容安全位移」避開印表機不可列印區。</p></div>
                                 <button type="button" onclick="printCalibration('A')" class="bg-pink-100 hover:bg-pink-200 text-pink-700 px-2 py-1 rounded font-bold border border-pink-300">🖨️ 印製校正網格</button>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
@@ -332,13 +329,13 @@
                                 <div><label class="text-pink-700 font-bold block">內容向下位移 (mm)</label> <input type="number" id="contentY_A" value="2" step="0.5" class="w-full border border-pink-300 p-1 rounded bg-pink-50"></div>
                                 <div class="col-span-2"><label class="text-pink-700 font-bold block">每格內容安全內縮 (mm)</label> <input type="number" id="safeInset_A" value="4" step="0.5" class="w-full border border-pink-300 p-1 rounded bg-pink-50"></div>
                             </div>
-                            <p class="text-[10px] text-pink-600 leading-relaxed">建議先用：右移 2mm、下移 2mm、內容安全內縮 4mm。LD-8119 的格線仍固定貼齊紙張邊緣，但會把字／圖自動縮進安全區，避免上下左右都被印表機吃掉。</p>
+                            <p class="text-xs text-pink-600 leading-relaxed">建議先用：右移 2mm、下移 2mm、內容安全內縮 4mm。LD-8119 的格線仍固定貼齊紙張邊緣，但會把字／圖自動縮進安全區，避免上下左右都被印表機吃掉。</p>
                         </div>
 
                         <!-- B紙張設定 -->
                         <div class="space-y-2 pb-2">
                             <div class="flex justify-between items-center mb-1">
-                                <div><p class="font-bold text-blue-700">💦 透明紙張 (A4未切割)</p><p class="text-[10px] text-blue-600 mt-0.5">半切剪刀模式：每格固定 25×25 mm、整齊成直條，不再上下錯位。先把 A4 切成 2.5 cm 寬長條，再沿橫線半切。</p></div>
+                                <div><p class="font-bold text-blue-700">💦 透明紙張 (A4未切割)</p><p class="text-xs text-blue-600 mt-0.5">半切剪刀模式：每格固定 25×25 mm、整齊成直條，不再上下錯位。先把 A4 切成 2.5 cm 寬長條，再沿橫線半切。</p></div>
                                 <button type="button" onclick="printCalibration('B')" class="bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded font-bold border border-blue-300">🖨️ 印製校正網格</button>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
@@ -352,7 +349,7 @@
                                     <input type="checkbox" id="forceCenter_B" class="w-4 h-4 accent-emerald-600" checked>
                                     🎯 透明部件全部置中每一格（建議開啟，裁切最整齊）
                                 </label>
-                                <div class="col-span-2 bg-blue-50 border border-blue-200 rounded p-2 text-[10px] text-blue-700 font-bold">✂️ 透明貼紙裁切尺寸固定：25 × 25 mm（2.5 × 2.5 cm）・直條對齊・完整淡色裁切線</div>
+                                <div class="col-span-2 bg-blue-50 border border-blue-200 rounded p-2 text-xs text-blue-700 font-bold">✂️ 透明貼紙裁切尺寸固定：25 × 25 mm（2.5 × 2.5 cm）・直條對齊・完整淡色裁切線</div>
                             </div>
                         </div>
 
@@ -374,64 +371,76 @@
                                     📂 還原上次儲存的邊距
                                 </button>
                             </div>
-                            <p class="text-[10px] text-gray-400 mt-1">提示：調好邊距後先儲存，之後換範本時就不用重調。</p>
+                            <p class="text-xs text-gray-400 mt-1">提示：調好邊距後先儲存，之後換範本時就不用重調。</p>
                         </div>
                     </div>
                 </details>
             </div>
+                </div>
+            </details>
         </div>
 
         <!-- 列印與下載輸出區 -->
         <div id="outputPanel" class="p-3 bg-slate-100 border-t border-slate-300 z-20 shadow-[0_-4px_10px_-1px_rgba(0,0,0,0.1)]">
-            <div class="flex items-center justify-between gap-2 px-1">
-                <div class="flex items-center gap-2 min-w-0">
-                    <h3 class="text-sm font-bold text-slate-800 whitespace-nowrap">輸出操作區</h3>
+            <div class="flex items-center gap-2 px-1">
+                <h3 class="text-base font-black text-slate-800 whitespace-nowrap">③ 輸出</h3>
                     <span id="outputStudentBadge" class="text-xs bg-violet-100 text-violet-800 font-bold px-2 py-0.5 rounded-full border border-violet-200 whitespace-nowrap">👤 1 位學生</span>
-                </div>
-                <button type="button" id="btnToggleOutputPanel" aria-controls="outputPanelBody" aria-expanded="false" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold px-3 py-1.5 rounded shadow-sm whitespace-nowrap">⬇ 展開列印區</button>
+                <button type="button" id="btnToggleOutputPanel" aria-expanded="true" class="ml-auto bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold px-3 py-1 rounded shadow-sm whitespace-nowrap">⬆ 收合列印區</button>
             </div>
-            <p id="outputCollapsedHint" class="text-[10px] text-slate-500 mt-1 px-1">排版時可收合此區，列印或存圖前再展開即可。</p>
-            <div id="outputPanelBody" role="region" aria-label="列印與下載選項" tabindex="0" class="hidden mt-2">
+            <p id="outputCollapsedHint" class="hidden px-1 pt-1 text-xs text-slate-500">列印區已收合，按右邊「展開列印區」即可列印。</p>
+            <div id="outputPanelBody" role="region" aria-label="列印與下載選項" tabindex="0" class="mt-2">
             
             <!-- ✅ 修法新增：列印提示橫幅 -->
-            <div class="mb-2 bg-yellow-50 border border-yellow-300 rounded-lg px-3 py-2 text-[11px] text-yellow-800 font-bold flex items-start gap-2">
+            <div class="mb-2 bg-yellow-50 border border-yellow-300 rounded-lg px-3 py-2 text-xs text-yellow-800 font-bold flex items-start gap-2">
                 <span class="text-base leading-none mt-0.5">⚠️</span>
                 <span>列印時請確認縮放比例為 <span class="text-red-600">100%（實際大小）</span>。透明紙改為整張 A4 未切割，列印後依四角裁切記號裁切即可。</span>
             </div>
 
-            <div class="space-y-2">
-                
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
                 <!-- 貼紙 A 輸出 -->
                 <div class="bg-pink-50 p-2 rounded-lg border border-pink-200">
                     <div class="text-pink-800 font-bold text-[13px] mb-1.5 px-1">🌸 LD-8119 白色底貼（70格／頁・自動換頁）</div>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="executeOutput('A', 'print')" id="btnPrintA" class="flex-[2] bg-pink-600 hover:bg-pink-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
+                    <button type="button" onclick="executeOutput('A', 'print')" id="btnPrintA" class="w-full text-base py-3 bg-pink-600 hover:bg-pink-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
                             🖨️ 網頁直接列印
                         </button>
-                        <button type="button" onclick="executeOutput('A', 'download')" id="btnDownloadA" class="flex-1 bg-white hover:bg-pink-100 text-pink-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-pink-300 transition-colors text-sm">
+                    <details class="mt-2"><summary class="cursor-pointer text-xs font-bold text-slate-600">⬇️ 存圖檔／更多選項</summary><div class="mt-2"><button type="button" onclick="executeOutput('A', 'download')" id="btnDownloadA" class="w-full bg-white hover:bg-pink-100 text-pink-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-pink-300 transition-colors text-sm">
                             ⬇️ 存圖檔
-                        </button>
-                    </div>
-                </div>
+                        </button></div></details>
 
+                </div>
                 <!-- 貼紙 B 輸出 -->
                 <div class="bg-blue-50 p-2 rounded-lg border border-blue-200">
-                    <div class="text-blue-800 font-bold text-[13px] mb-1.5 px-1">💦 透明貼紙 (A4未切割)</div><div class="text-[10px] text-blue-600 px-1 mb-1">每格固定 25 × 25 mm，直條對齊、自動換頁；可先直切成 2.5 cm 寬長條，再沿淡色橫線半切。</div>
-                    <div class="flex gap-2">
-                        <button type="button" onclick="executeOutput('B', 'print')" id="btnPrintB" class="flex-[2] bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
+                    <div class="text-blue-800 font-bold text-[13px] mb-1.5 px-1">💦 透明貼紙 (A4未切割)</div><div class="text-xs text-blue-600 px-1 mb-1">每格固定 25 × 25 mm，直條對齊、自動換頁；可先直切成 2.5 cm 寬長條，再沿淡色橫線半切。</div>
+                    <button type="button" onclick="executeOutput('B', 'print')" id="btnPrintB" class="w-full text-base py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
                             🖨️ 網頁直接列印
                         </button>
-                        <button type="button" onclick="executeOutput('B', 'download')" id="btnDownloadB" class="flex-1 bg-white hover:bg-blue-100 text-blue-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-blue-300 transition-colors text-sm">
+                    <details class="mt-2"><summary class="cursor-pointer text-xs font-bold text-slate-600">⬇️ 存圖檔／更多選項</summary><div class="mt-2"><button type="button" onclick="executeOutput('B', 'download')" id="btnDownloadB" class="w-full bg-white hover:bg-blue-100 text-blue-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-blue-300 transition-colors text-sm">
                             ⬇️ 存圖檔
-                        </button>
-                    </div>
-                </div>
+                        </button></div></details>
 
+                </div>
                 <!-- 學習單 C 輸出 -->
                 <div class="bg-emerald-50 p-2 rounded-lg border border-emerald-200">
                     <div class="text-emerald-800 font-bold text-[13px] mb-2 px-1">📝 學習單練習紙 (A4)</div>
+                    <div class="text-[11px] text-emerald-700 mb-2 px-1 leading-snug">列印清單若包含多課，貼紙仍會一起印；學習單會依課次分開，每課獨立分頁與頁碼。</div>
 
-                    <!-- 分組切換 -->
+                    <button type="button" onclick="executeOutput('C', 'print')" id="btnPrintC" class="w-full text-base py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
+                            🖨️ 網頁直接列印
+                        </button>
+<div class="bg-white border border-emerald-200 rounded-lg p-2 mb-2">
+                        <label for="worksheetLayoutMode" class="block text-xs font-bold text-emerald-800 mb-1.5">① 學習單版型</label>
+                        <select id="worksheetLayoutMode" class="w-full border border-emerald-300 rounded p-2 text-xs bg-white text-emerald-800 font-bold">
+                            <option value="original">原版（保留目前分組與語詞設定）</option>
+                            <option value="lower_grade">低年級：貼部件＋寫一次＋造詞（每頁 5 字）</option>
+                        </select>
+                        <div id="worksheetLowerGradeOptions" class="hidden mt-2">
+                            <p class="text-xs text-emerald-700 mb-2">貼部件框保持空白；只在「寫一次」顯示勾選的部件。每頁 5 字，10 字可雙面列印。</p>
+                            <div id="worksheetHintPicker" class="space-y-2" aria-label="寫字提示部件選擇"></div>
+                            <p class="text-xs text-emerald-700 mt-2">預設全選；取消勾選即可減少提示，全不選就是空白寫字格。選擇會自動儲存。</p>
+                        </div>
+                    </div>
+                    <details class="mt-2"><summary class="cursor-pointer text-xs font-bold text-slate-600">⬇️ 存圖檔／學習單進階選項（分組、提示、語詞層次、分頁）</summary><div class="mt-2">
+<!-- 分組切換 -->
                     <div class="flex bg-white rounded-lg border border-emerald-200 overflow-hidden mb-2 shadow-inner">
                         <button type="button" id="btnModeC_low"
                             onclick="setWorksheetMode('low')"
@@ -444,13 +453,13 @@
                             🌟 高組（無提示）
                         </button>
                     </div>
-                    <p id="worksheetModeHint" class="text-[10px] text-emerald-600 mb-2 px-1">
+                    <p id="worksheetModeHint" class="text-xs text-emerald-600 mb-2 px-1">
                         🌱 有提示：貼部件 → 大格寫一次（淡字提示） → 貼貼紙／寫語詞
                     </p>
 
                     <div class="bg-white border border-emerald-200 rounded-lg p-2 mb-2">
-                        <div class="text-[11px] font-bold text-emerald-800 mb-1.5">② 提示顯示選項</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-emerald-800 font-bold">
+                        <div class="text-xs font-bold text-emerald-800 mb-1.5">② 提示顯示選項</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-emerald-800 font-bold">
                             <label class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded px-2 py-1.5 cursor-pointer">
                                 <input type="checkbox" id="worksheetShowTargetChar" class="w-4 h-4 accent-emerald-600" checked>
                                 顯示目標字提示
@@ -460,45 +469,77 @@
                                 顯示仿寫淡字提示
                             </label>
                         </div>
-                        <p class="text-[10px] text-emerald-700 mt-1 leading-relaxed">可依學生程度自由切換：可保留目標字、關閉仿寫，或兩者都關閉。</p>
+                        <p class="text-xs text-emerald-700 mt-1 leading-relaxed">可依學生程度自由切換：可保留目標字、關閉仿寫，或兩者都關閉。</p>
                     </div>
 
                     <div class="bg-white border border-emerald-200 rounded-lg p-2 mb-2">
-                        <div class="text-[11px] font-bold text-emerald-800 mb-1.5">③ 語詞學習層次</div>
+                        <div class="text-xs font-bold text-emerald-800 mb-1.5">③ 語詞學習層次（僅原版適用）</div>
                         <div class="grid grid-cols-3 gap-1.5 mb-2">
-                            <button type="button" id="btnWordMode_sticker" onclick="setWorksheetWordMode('sticker')" class="py-1.5 px-1 text-[11px] font-bold rounded border border-emerald-300 bg-emerald-600 text-white">🟢 貼語詞貼紙</button>
-                            <button type="button" id="btnWordMode_choice" onclick="setWorksheetWordMode('choice')" class="py-1.5 px-1 text-[11px] font-bold rounded border border-emerald-300 bg-white text-emerald-700">🟡 選語詞</button>
-                            <button type="button" id="btnWordMode_create" onclick="setWorksheetWordMode('create')" class="py-1.5 px-1 text-[11px] font-bold rounded border border-emerald-300 bg-white text-emerald-700">🔵 自己造詞</button>
+                            <button type="button" id="btnWordMode_sticker" onclick="setWorksheetWordMode('sticker')" class="py-1.5 px-1 text-xs font-bold rounded border border-emerald-300 bg-emerald-600 text-white">🟢 貼語詞貼紙</button>
+                            <button type="button" id="btnWordMode_choice" onclick="setWorksheetWordMode('choice')" class="py-1.5 px-1 text-xs font-bold rounded border border-emerald-300 bg-white text-emerald-700">🟡 選語詞</button>
+                            <button type="button" id="btnWordMode_create" onclick="setWorksheetWordMode('create')" class="py-1.5 px-1 text-xs font-bold rounded border border-emerald-300 bg-white text-emerald-700">🔵 自己造詞</button>
                         </div>
-                        <textarea id="worksheetChoiceMap" rows="4" class="hidden w-full border border-amber-300 rounded p-2 text-[11px] bg-amber-50 resize-y" placeholder="推薦格式：生字-語詞1-語詞2（每字一行）
+                        <textarea id="worksheetChoiceMap" rows="4" class="hidden w-full border border-amber-300 rounded p-2 text-xs bg-amber-50 resize-y" placeholder="推薦格式：生字-語詞1-語詞2（每字一行）
 彷-彷彿-防彿
 換-還車-換車
 煮-煮飯-者飯
 
 第一個字只當關鍵字，不會印在選項框裡。"></textarea>
-                        <p id="worksheetWordModeHint" class="text-[10px] text-emerald-700 leading-relaxed">🟢 語詞區保留完整長框，讓學生直接貼上老師準備的語詞貼紙。</p>
+                        <p id="worksheetWordModeHint" class="text-xs text-emerald-700 leading-relaxed">🟢 語詞區保留完整長框，讓學生直接貼上老師準備的語詞貼紙。</p>
                     </div>
 
                     <div class="bg-white border border-emerald-200 rounded-lg p-2 mb-2">
-                        <div class="text-[11px] font-bold text-emerald-800 mb-1.5">④ 學習單分頁方式</div>
-                        <select id="worksheetPaginationMode" class="w-full border border-emerald-300 rounded p-2 text-[11px] bg-white text-emerald-800 font-bold">
+                        <div class="text-xs font-bold text-emerald-800 mb-1.5">④ 學習單分頁方式</div>
+                        <select id="worksheetPaginationMode" class="w-full border border-emerald-300 rounded p-2 text-xs bg-white text-emerald-800 font-bold">
                             <option value="standard">標準：每頁最多 5 字</option>
                             <option value="balanced">⚖️ 智慧均衡分頁</option>
                             <option value="balanced_review" selected>📝 均衡分頁＋最後一頁複習挑戰區（推薦）</option>
                         </select>
-                        <p id="worksheetPaginationHint" class="text-[10px] text-emerald-700 mt-1 leading-relaxed">7 個字會自動排成 4＋3；最後一頁剩餘空間會加入複習挑戰區。</p>
+                        <p id="worksheetPaginationHint" class="text-xs text-emerald-700 mt-1 leading-relaxed">7 個字會自動排成 4＋3；最後一頁剩餘空間會加入複習挑戰區。</p>
                     </div>
 
-                    <div class="flex gap-2">
-                        <button type="button" onclick="executeOutput('C', 'print')" id="btnPrintC" class="flex-[2] bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white font-bold py-2 px-2 rounded shadow transition-colors text-sm">
-                            🖨️ 網頁直接列印
-                        </button>
-                        <button type="button" onclick="executeOutput('C', 'download')" id="btnDownloadC" class="flex-1 bg-white hover:bg-emerald-100 text-emerald-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-emerald-300 transition-colors text-sm">
+                    
+                    <button type="button" onclick="executeOutput('C', 'download')" id="btnDownloadC" class="w-full bg-white hover:bg-emerald-100 text-emerald-700 disabled:text-gray-400 font-bold py-2 px-2 rounded border border-emerald-300 transition-colors text-sm">
                             ⬇️ 存圖檔
                         </button>
+</div></details>
+
+                </div>
+            </div>
+
+            <div class="mt-2 bg-violet-50 p-2 rounded-lg border border-violet-200">
+                <div class="text-violet-800 font-bold text-[13px] mb-1.5 px-1">📘 課本語詞貼紙（1.9×1.9 cm，A4 未切割）</div>
+                <p class="text-xs text-violet-700 px-1 mb-2 leading-snug">剪下來可貼進課本「語詞練習」的 1.9×1.9 cm 格子。建議使用「部件分開」：每個部件一格，並維持在字裡的原位置，疊貼後就能還原完整的字。</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div>
+                        <label for="textbookWordInput" class="block text-xs font-bold text-violet-800 mb-1">語詞（每行一個，也可用逗號或空白分隔）</label>
+                        <textarea id="textbookWordInput" rows="5" class="w-full border border-violet-300 rounded p-2 text-xs bg-white resize-y" placeholder="劇場&#10;光芒&#10;陶器&#10;晴朗"></textarea>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <div>
+                            <label for="textbookWordMode" class="block text-xs font-bold text-violet-800 mb-1">貼紙模式</label>
+                            <select id="textbookWordMode" class="w-full border border-violet-300 rounded p-2 text-xs bg-white text-violet-800 font-bold">
+                                <option value="components" selected>部件分開（每個部件一格，可疊貼組字）</option>
+                                <option value="whole">整字（每字一格）</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="textbookWordCopies" class="block text-xs font-bold text-violet-800 mb-1">份數（預設為目前學生人數）</label>
+                            <input type="number" id="textbookWordCopies" min="1" max="40" value="1" class="w-full border border-violet-300 rounded p-2 text-xs bg-white text-violet-800 font-bold">
+                        </div>
+                        <button type="button" onclick="executeOutput('D', 'print')" id="btnPrintD" class="w-full text-base py-3 bg-violet-600 hover:bg-violet-700 text-white font-bold px-2 rounded shadow transition-colors text-sm">
+                            🖨️ 網頁直接列印
+                        </button>
+                        <details>
+                            <summary class="cursor-pointer text-xs font-bold text-slate-600">⬇️ 存圖檔</summary>
+                            <div class="mt-2">
+                                <button type="button" onclick="executeOutput('D', 'download')" id="btnDownloadD" class="w-full bg-white hover:bg-violet-100 text-violet-700 font-bold py-2 px-2 rounded border border-violet-300 transition-colors text-sm">
+                                    ⬇️ 存圖檔
+                                </button>
+                            </div>
+                        </details>
                     </div>
                 </div>
-
             </div>
             </div><!-- /outputPanelBody -->
         </div>
@@ -511,7 +552,10 @@
                 <input type="checkbox" id="showBorders" class="w-4 h-4 cursor-pointer" checked> 顯示畫布輔助線
             </label>
         </div>
-        <canvas id="mainCanvas" class="shadow-2xl bg-white"></canvas>
+        <div class="w-full flex flex-col items-center gap-3" style="padding-top: 52px;">
+            <p id="dragHint" class="text-sm text-slate-700 bg-white rounded p-2 shadow-sm">可直接在預覽圖上拖曳部件；選取後也可用方向鍵微調。</p>
+            <canvas id="mainCanvas" class="shadow-2xl bg-white" tabindex="0" aria-label="部件預覽，點選後可拖曳或用方向鍵移動" aria-describedby="dragHint"></canvas>
+        </div>
     </div>
 
     <script>
@@ -530,10 +574,13 @@
         const FONT_FAMILY = '"BiauKai", "DFKai-SB", "TW-Kai", "KaiTi", sans-serif';
 
         let printQueue = [];
+        let worksheetHintSelections = {}; // keyed by character/component identities, independent of A/B printing
         let lessonRowMode = false;
         let transparentShuffleEnabled = false;
         let transparentShuffleStudentCount = 0;
         let transparentShuffleSeed = Math.floor(Date.now() % 2147483647) || 1;
+        let selectedCompId = null;
+        let previewDrag = null;
         let compIdCounter = 0;
         let loadedImages = {};
         let currentDesignName = ''; // 目前正在編輯的生字名稱（批次上傳／範本共用）
@@ -584,7 +631,7 @@
             const el = document.getElementById('autosaveStatus');
             if (!el) return;
             el.textContent = message;
-            el.className = 'text-[10px] font-bold px-2 py-1 rounded-full whitespace-nowrap border';
+            el.className = 'text-xs font-bold px-2 py-1 rounded-full whitespace-nowrap border';
             if (tone === 'red') el.className += ' text-red-700 bg-red-50 border-red-200';
             else if (tone === 'amber') el.className += ' text-amber-700 bg-amber-50 border-amber-200';
             else if (tone === 'slate') el.className += ' text-slate-700 bg-slate-50 border-slate-200';
@@ -888,18 +935,23 @@
                 transparentFillerMode: getTransparentFillerModes()[0] || 'none',
                 transparentCustomItems: document.getElementById('transparentCustomItems')?.value || '',
                 fillRemainingB: document.getElementById('fillRemainingB')?.checked !== false,
+                worksheetLayoutMode: document.getElementById('worksheetLayoutMode')?.value || 'original',
+                worksheetHintSelections: worksheetHintSelections,
                 worksheetMode,
                 worksheetWordMode,
                 worksheetShowTargetChar: document.getElementById('worksheetShowTargetChar')?.checked !== false,
                 worksheetShowGhostChar: document.getElementById('worksheetShowGhostChar')?.checked !== false,
                 worksheetChoiceMap: document.getElementById('worksheetChoiceMap')?.value || '',
                 worksheetPaginationMode: document.getElementById('worksheetPaginationMode')?.value || 'balanced_review',
+                textbookWordInput: document.getElementById('textbookWordInput')?.value || '',
+                textbookWordMode: document.getElementById('textbookWordMode')?.value || 'components',
                 margins: getMarginDataSnapshot(),
                 components: serializePanelComponents(),
                 printQueue: printQueue.map(item => ({
                     id: item.id,
                     name: item.name,
                     qty: item.qty,
+                    lessonName: item.lessonName || '',
                     comps: (item.comps || []).map(serializeComponentForStorage)
                 }))
             };
@@ -957,6 +1009,10 @@
                 if (transparentCustomEl) transparentCustomEl.value = state.transparentCustomItems || '';
                 if (fillRemainingBEl) fillRemainingBEl.checked = state.fillRemainingB !== false;
                 if (state.worksheetMode === 'high' || state.worksheetMode === 'low') setWorksheetMode(state.worksheetMode);
+                worksheetHintSelections = state.worksheetHintSelections && typeof state.worksheetHintSelections === 'object' ? state.worksheetHintSelections : {};
+                const layoutEl = document.getElementById('worksheetLayoutMode');
+                if (layoutEl) layoutEl.value = state.worksheetLayoutMode === 'lower_grade' ? 'lower_grade' : 'original';
+                updateWorksheetLayoutUI();
                 setWorksheetWordMode(state.worksheetWordMode || 'sticker');
                 const worksheetShowTargetCharEl = document.getElementById('worksheetShowTargetChar');
                 const worksheetShowGhostCharEl = document.getElementById('worksheetShowGhostChar');
@@ -966,6 +1022,12 @@
                 if (worksheetChoiceMapEl) worksheetChoiceMapEl.value = state.worksheetChoiceMap || '';
                 const worksheetPaginationModeEl = document.getElementById('worksheetPaginationMode');
                 if (worksheetPaginationModeEl) worksheetPaginationModeEl.value = state.worksheetPaginationMode || 'balanced_review';
+                const textbookWordInputEl = document.getElementById('textbookWordInput');
+                if (textbookWordInputEl && typeof state.textbookWordInput === 'string') textbookWordInputEl.value = state.textbookWordInput;
+                const textbookWordModeEl = document.getElementById('textbookWordMode');
+                if (textbookWordModeEl) textbookWordModeEl.value = state.textbookWordMode === 'whole' ? 'whole' : 'components';
+                const textbookWordCopiesEl = document.getElementById('textbookWordCopies');
+                if (textbookWordCopiesEl) textbookWordCopiesEl.value = getStudentCount();
                 updateWorksheetWordModeUI();
                 updateWorksheetPaginationHint();
                 applyMarginDataSnapshot(state.margins || {});
@@ -995,6 +1057,7 @@
                         id: item.id || (Date.now().toString() + Math.floor(Math.random() * 100000)),
                         name: item.name || '未命名',
                         qty: parseInt(item.qty) || 1,
+                        lessonName: (typeof item.lessonName === 'string' && item.lessonName.trim()) ? item.lessonName.trim() : undefined,
                         comps
                     });
                 }
@@ -1046,30 +1109,97 @@
             setAutosaveStatus('⬇ 已匯出備份', 'emerald');
         }
 
+        function applyFillerSettingsFromWorkspace(state, { onlyIfEmpty = false } = {}) {
+            if (!state) return;
+            const fillerWordsEl = document.getElementById('fillerWords');
+            const fillRemainingAEl = document.getElementById('fillRemainingA');
+            const transparentCustomEl = document.getElementById('transparentCustomItems');
+            const fillRemainingBEl = document.getElementById('fillRemainingB');
+            if (fillerWordsEl && typeof state.fillerWords === 'string') {
+                if (!onlyIfEmpty || !fillerWordsEl.value.trim()) fillerWordsEl.value = state.fillerWords;
+            }
+            if (fillRemainingAEl && state.fillRemainingA != null) fillRemainingAEl.checked = state.fillRemainingA !== false;
+            if (transparentCustomEl && typeof state.transparentCustomItems === 'string') {
+                if (!onlyIfEmpty || !transparentCustomEl.value.trim()) transparentCustomEl.value = state.transparentCustomItems;
+            }
+            const incomingModes = state.transparentFillerModes || state.transparentFillerMode;
+            if (incomingModes && (!onlyIfEmpty || !getTransparentFillerModes().length)) {
+                setTransparentFillerModes(incomingModes);
+            }
+            if ((state.transparentCustomItems || '').trim() && !getTransparentFillerModes().includes('custom')) {
+                setTransparentFillerModes(getTransparentFillerModes().concat('custom'));
+            }
+            if (fillRemainingBEl && state.fillRemainingB != null) fillRemainingBEl.checked = state.fillRemainingB !== false;
+            updateTransparentFillerUI();
+        }
+
         async function importBackupFile(file) {
-            if (!file) return;
+            if (!file) return { restoredWorkspace: false };
             const text = await file.text();
             const data = JSON.parse(text);
             if (!data || (!data.customTemplates && !data.workspaceState)) {
-                throw new Error('這不是可辨識的備份檔。');
+                throw new Error(`「${file.name || '檔案'}」不是可辨識的備份檔。`);
             }
-            customTemplates = data.customTemplates || {};
-            lessonCollections = data.lessonCollections || {};
-            currentLessonName = data.currentLessonName || '';
-            localStorage.setItem('myCustomStickers', JSON.stringify(customTemplates));
-            localStorage.setItem('myLessonCollections', JSON.stringify(lessonCollections));
-            localStorage.setItem('myCurrentLesson', currentLessonName);
-            if (data.marginPreset) localStorage.setItem('myMarginPreset', JSON.stringify(data.marginPreset));
-            if (data.workspaceState) localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(data.workspaceState));
+            // 合併生字範本：保留現有，加入新的；同名時以匯入的版本為準
+            const incomingTemplates = (data.customTemplates && typeof data.customTemplates === 'object') ? data.customTemplates : {};
+            customTemplates = Object.assign({}, customTemplates || {}, incomingTemplates);
+            // 合併課次：保留現有課次與順序，再把新生字接在後面；不刪任何課
+            const merged = Object.assign({}, lessonCollections || {});
+            const incomingLessons = (data.lessonCollections && typeof data.lessonCollections === 'object') ? data.lessonCollections : {};
+            for (const [lessonName, words] of Object.entries(incomingLessons)) {
+                const existing = Array.isArray(merged[lessonName]) ? merged[lessonName] : [];
+                const incomingWords = Array.isArray(words) ? words : [];
+                merged[lessonName] = Array.from(new Set([...existing, ...incomingWords]));
+            }
+            // 已分到正式課次的生字，從「未分類」移除，避免重複出現
+            if (Array.isArray(merged['未分類'])) {
+                const assignedElsewhere = new Set(Object.entries(merged).filter(([k]) => k !== '未分類').flatMap(([, v]) => v || []));
+                merged['未分類'] = merged['未分類'].filter(w => !assignedElsewhere.has(w));
+                if (!merged['未分類'].length) delete merged['未分類'];
+            }
+            lessonCollections = merged;
+            if (data.currentLessonName && lessonCollections[data.currentLessonName]) currentLessonName = data.currentLessonName;
+            try {
+                localStorage.setItem('myCustomStickers', JSON.stringify(customTemplates));
+                localStorage.setItem('myLessonCollections', JSON.stringify(lessonCollections));
+            } catch (err) {
+                if (err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''))) {
+                    throw new Error('瀏覽器的儲存空間滿了（部件圖片太多）。這次匯入的內容只在畫面上，關掉後不會保留。可以先用「清空暫存」，或只匯入這次要印的課。');
+                }
+                throw err;
+            }
+            localStorage.setItem('myCurrentLesson', currentLessonName || '');
+            // 邊距：瀏覽器已有設定就保留，沒有才用備份檔的
+            if (data.marginPreset && !localStorage.getItem('myMarginPreset')) {
+                localStorage.setItem('myMarginPreset', JSON.stringify(data.marginPreset));
+            }
             ensureUncategorizedTemplates();
-            updateTemplateDropdown('default_老');
-            renderLessonLibrary();
-            const ok = await restoreWorkspaceState();
-            if (!ok) {
-                loadTemplate('default_老');
-                renderQueueUI();
+            localStorage.setItem('myCurrentLesson', currentLessonName || '');
+            // 補空白設定（白底語詞、透明自訂句子）即使不還原整個畫面也一併帶入，避免換新檔後格子是空的。
+            applyFillerSettingsFromWorkspace(data.workspaceState, { onlyIfEmpty: printQueue.length > 0 });
+            // 暫存畫面：只有目前列印清單是空的時候才還原備份檔裡的畫面
+            const canRestoreWorkspace = !!data.workspaceState && printQueue.length === 0;
+            if (canRestoreWorkspace) {
+                localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(data.workspaceState));
+                updateTemplateDropdown('default_老');
+                renderLessonLibrary();
+                const ok = await restoreWorkspaceState();
+                if (!ok) {
+                    loadTemplate('default_老');
+                    renderQueueUI();
+                }
+                // restoreWorkspaceState 可能改動課次選擇，再刷新一次課次庫
+                renderLessonLibrary();
+                setAutosaveStatus('⬆ 已合併匯入備份', 'emerald');
+                return { restoredWorkspace: true };
             }
-            setAutosaveStatus('⬆ 已匯入備份', 'emerald');
+            const currentSelect = document.getElementById('templateSelect');
+            updateTemplateDropdown(currentSelect && currentSelect.value ? currentSelect.value : 'default_老');
+            renderLessonLibrary();
+            renderQueueUI();
+            scheduleWorkspaceSave();
+            setAutosaveStatus('⬆ 已合併匯入備份', 'emerald');
+            return { restoredWorkspace: false };
         }
 
         function escapeHtml(value = '') {
@@ -1107,14 +1237,14 @@
                                 <input type="checkbox" id="active${id}" class="mr-2 w-4 h-4 accent-indigo-600" ${data.active ? 'checked' : ''}>
                                 部件 ${id}
                             </label>
-                            <p id="fileName${id}" class="${safeFileName ? '' : 'hidden'} text-[10px] text-slate-500 truncate mt-0.5" title="${safeFileName}">${safeFileName}</p>
+                            <p id="fileName${id}" class="${safeFileName ? '' : 'hidden'} text-xs text-slate-500 truncate mt-0.5" title="${safeFileName}">${safeFileName}</p>
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
                             <div class="flex bg-gray-100 rounded p-0.5 shadow-inner border border-gray-200">
-                                <label class="cursor-pointer px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors ${data.type === 'text' ? 'bg-white shadow text-indigo-600' : 'text-gray-500'}">
+                                <label class="cursor-pointer px-1.5 py-0.5 rounded text-xs font-bold transition-colors ${data.type === 'text' ? 'bg-white shadow text-indigo-600' : 'text-gray-500'}">
                                     <input type="radio" name="type${id}" value="text" class="hidden" ${data.type === 'text' ? 'checked' : ''}> 📝文字
                                 </label>
-                                <label class="cursor-pointer px-1.5 py-0.5 rounded text-[11px] font-bold transition-colors ${data.type === 'image' ? 'bg-white shadow text-indigo-600' : 'text-gray-500'}">
+                                <label class="cursor-pointer px-1.5 py-0.5 rounded text-xs font-bold transition-colors ${data.type === 'image' ? 'bg-white shadow text-indigo-600' : 'text-gray-500'}">
                                     <input type="radio" name="type${id}" value="image" class="hidden" ${data.type === 'image' ? 'checked' : ''}> 🖼️圖片
                                 </label>
                             </div>
@@ -1130,7 +1260,7 @@
                     </div>
 
                     <div id="imageInputDiv${id}" class="${data.type === 'image' ? 'flex' : 'hidden'} items-center justify-between gap-2 bg-slate-50 p-1.5 rounded border border-slate-200 w-full">
-                        <input type="file" id="file${id}" accept="image/*" class="text-[10px] w-full text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-100 file:text-indigo-700 hover:file:bg-indigo-200 cursor-pointer">
+                        <input type="file" id="file${id}" accept="image/*" class="text-xs w-full text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-100 file:text-indigo-700 hover:file:bg-indigo-200 cursor-pointer">
                         <img id="previewImg${id}" class="h-8 w-auto hidden rounded shadow-sm bg-white border" title="圖片預覽">
                     </div>
                 </div>
@@ -1152,12 +1282,20 @@
                     <div class="flex gap-2">
                         <div class="flex-1">
                             <label class="flex justify-between text-gray-500 mb-1">X軸位移 <span id="valX${id}">${data.x}</span></label>
-                            <input type="range" id="x${id}" min="-200" max="200" value="${data.x}" class="w-full">
+                            <input type="range" id="x${id}" min="${Math.min(-200, data.x)}" max="${Math.max(200, data.x)}" value="${data.x}" class="w-full">
                         </div>
                         <div class="flex-1">
                             <label class="flex justify-between text-gray-500 mb-1">Y軸位移 <span id="valY${id}">${data.y}</span></label>
-                            <input type="range" id="y${id}" min="-200" max="200" value="${data.y}" class="w-full">
+                            <input type="range" id="y${id}" min="${Math.min(-200, data.y)}" max="${Math.max(200, data.y)}" value="${data.y}" class="w-full">
                         </div>
+                    </div>
+                    <div class="nudge-pad" role="group" aria-label="部件 ${id} 位置微調">
+                        <span>微調</span>
+                        <button type="button" data-dx="-1" data-dy="0" aria-label="向左移動">←</button>
+                        <button type="button" data-dx="0" data-dy="-1" aria-label="向上移動">↑</button>
+                        <button type="button" data-dx="0" data-dy="1" aria-label="向下移動">↓</button>
+                        <button type="button" data-dx="1" data-dy="0" aria-label="向右移動">→</button>
+                        <button type="button" data-reset="true" title="X、Y 位移歸零">歸零</button>
                     </div>
                 </div>
             `;
@@ -1181,6 +1319,15 @@
         }
 
         function bindEventsForPanel(id) {
+            const panel = document.getElementById(`panel${id}`);
+            panel.addEventListener('pointerdown', () => selectPreviewComponent(id, false));
+            panel.querySelectorAll('.nudge-pad button').forEach(button => {
+                button.addEventListener('click', event => {
+                    selectPreviewComponent(id, false);
+                    if (button.dataset.reset) setComponentPosition(id, 0, 0);
+                    else nudgeComponent(id, Number(button.dataset.dx), Number(button.dataset.dy), event.shiftKey ? 10 : 1);
+                });
+            });
             document.querySelectorAll(`input[name="type${id}"]`).forEach(radio => {
                 radio.addEventListener('change', (e) => {
                     const isImg = e.target.value === 'image';
@@ -1410,7 +1557,7 @@
                 <label class="flex items-center gap-1 rounded px-1.5 py-1 border ${inLesson ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-100'} cursor-pointer min-w-0" title="${inLesson ? '已在本課' : '加入本課'}">
                     <input type="checkbox" class="all-saved-word-check accent-amber-600 flex-shrink-0" value="${escapeHtml(name)}" ${inLesson ? 'checked' : ''}>
                     <span class="font-bold text-slate-700 truncate">${escapeHtml(name)}</span>
-                    ${inLesson ? '<span class="text-[9px] text-emerald-600 ml-auto">✓</span>' : ''}
+                    ${inLesson ? '<span class="text-xs text-emerald-600 ml-auto">✓</span>' : ''}
                 </label>`;
             }).join('');
         }
@@ -1513,21 +1660,25 @@
                 .filter(name => customTemplates[name]);
             if (!names.length) return alert('請先勾選要建立多人分行清單的生字。');
             const students = getStudentCount();
-            if (printQueue.length && !confirm(`這會清空目前列印清單，改成「${currentLessonName}」已勾選的 ${names.length} 個生字，共 ${students} 人份的多人分行裁切清單。確定繼續嗎？`)) return;
+            const hadQueue = printQueue.length;
+            if (hadQueue && !confirm(`目前列印清單已有 ${hadQueue} 個生字。\n按「確定」會把「${currentLessonName}」已勾選的 ${names.length} 個生字接在清單後面，多課可以一起印（${students} 人份多人分行）。\n已在清單裡的生字不會重複加入。\n按「取消」則不更動目前清單。\n（若只想印這一課，請先在列印清單移除舊的生字。）`)) return;
             const btn = document.getElementById('btnBuildOneStudentLesson');
             const old = btn.textContent;
             btn.disabled = true; btn.textContent = '⏳ 正在建立勾選生字的多人分行清單…';
             try {
-                printQueue = [];
+                let added = 0, skipped = 0;
                 for (const name of names) {
+                    if (printQueue.some(item => item.name === name)) { skipped++; continue; }
                     const comps = await hydrateStoredComponents(name);
                     if (!comps.length) continue;
                     printQueue.push({
                         id: Date.now().toString() + Math.floor(Math.random() * 1000000),
                         name,
                         comps,
-                        qty: 1
+                        qty: 1,
+                        lessonName: currentLessonName || undefined
                     });
+                    added++;
                 }
                 lessonRowMode = true;
                 updateRowModeBadge();
@@ -1535,8 +1686,7 @@
                 if (qtyEl) qtyEl.value = 1;
                 renderQueueUI();
                 scheduleWorkspaceSave();
-                alert(`✅ 已建立「${currentLessonName}」勾選的 ${names.length} 個生字，共 ${students} 人份多人分行清單。
-每位學生完成這 ${names.length} 個生字後會補滿最後一行，下一位從下一行開始。`);
+                alert(`✅ 已${hadQueue ? '把' : '建立'}「${currentLessonName}」勾選的 ${added} 個生字${hadQueue ? '接在原本清單後面' : ''}，共 ${students} 人份多人分行清單。` + (skipped ? `\n（${skipped} 個生字已在清單中，未重複加入）` : '') + `\n目前列印清單共 ${printQueue.length} 個生字。\n每位學生完成清單生字後會補滿最後一行，下一位從下一行開始。`);
             } finally {
                 btn.disabled = false; btn.textContent = old;
             }
@@ -1546,21 +1696,25 @@
             const names = (lessonCollections[currentLessonName] || []).filter(name => customTemplates[name]);
             if (!names.length) return alert(`「${currentLessonName}」目前沒有已收藏的生字。`);
             const students = getStudentCount();
-            if (printQueue.length && !confirm(`這會清空目前列印清單，改成「${currentLessonName}」全部 ${names.length} 個生字，共 ${students} 人份的多人分行裁切清單。確定繼續嗎？`)) return;
+            const hadQueue = printQueue.length;
+            if (hadQueue && !confirm(`目前列印清單已有 ${hadQueue} 個生字。\n按「確定」會把「${currentLessonName}」全部 ${names.length} 個生字接在清單後面，多課可以一起印（${students} 人份多人分行）。\n已在清單裡的生字不會重複加入。\n按「取消」則不更動目前清單。\n（若只想印這一課，請先在列印清單移除舊的生字。）`)) return;
             const btn = document.getElementById('btnBuildFullLesson');
             const old = btn.textContent;
             btn.disabled = true; btn.textContent = '⏳ 正在建立全課多人分行清單…';
             try {
-                printQueue = [];
+                let added = 0, skipped = 0;
                 for (const name of names) {
+                    if (printQueue.some(item => item.name === name)) { skipped++; continue; }
                     const comps = await hydrateStoredComponents(name);
                     if (!comps.length) continue;
                     printQueue.push({
                         id: Date.now().toString() + Math.floor(Math.random() * 1000000),
                         name,
                         comps,
-                        qty: 1
+                        qty: 1,
+                        lessonName: currentLessonName || undefined
                     });
+                    added++;
                 }
                 lessonRowMode = true;
                 updateRowModeBadge();
@@ -1568,8 +1722,7 @@
                 if (qtyEl) qtyEl.value = 1;
                 renderQueueUI();
                 scheduleWorkspaceSave();
-                alert(`✅ 已建立「${currentLessonName}」全課 ${names.length} 個生字，共 ${students} 人份多人分行清單。
-每位學生完成全課生字後會補滿最後一行，下一位從下一行開始。`);
+                alert(`✅ 已${hadQueue ? '把' : '建立'}「${currentLessonName}」全課 ${added} 個生字${hadQueue ? '接在原本清單後面' : ''}，共 ${students} 人份多人分行清單。` + (skipped ? `\n（${skipped} 個生字已在清單中，未重複加入）` : '') + `\n目前列印清單共 ${printQueue.length} 個生字。\n每位學生完成清單生字後會補滿最後一行，下一位從下一行開始。`);
             } finally {
                 btn.disabled = false; btn.textContent = old;
             }
@@ -1597,7 +1750,7 @@
                 const comps = await hydrateStoredComponents(name);
                 if (!comps.length) continue;
                 const uniqueId = Date.now().toString() + Math.floor(Math.random() * 1000000);
-                printQueue.push({ id: uniqueId, name, comps, qty });
+                printQueue.push({ id: uniqueId, name, comps, qty, lessonName: currentLessonName || inferLessonNameForWord(name) || undefined });
             }
             renderQueueUI();
             btn.disabled = false; btn.textContent = oldText;
@@ -1740,6 +1893,7 @@
             const panels = document.querySelectorAll('.comp-panel');
             panels.forEach(panel => {
                 const id = panel.dataset.id;
+                panel.dataset.selected = String(String(selectedCompId) === id);
                 const isActive = document.getElementById(`active${id}`).checked;
                 
                 document.getElementById(`controls${id}`).style.opacity = isActive ? '1' : '0.3';
@@ -1788,7 +1942,7 @@
                             type: 'text',
                             char: document.getElementById(`char${id}`).value,
                             color: document.getElementById(`color${id}`).value,
-                            size, x, y, target, center
+                            id, size, x, y, target, center
                         });
                     } else if (type === 'image' && loadedImages[id]) {
                         comps.push({
@@ -1796,7 +1950,7 @@
                             char: '🖼️圖',
                             fileName: panel.dataset.fileName || '',
                             imgObj: loadedImages[id],
-                            size, x, y, target, center
+                            id, size, x, y, target, center
                         });
                     }
                 }
@@ -1818,7 +1972,88 @@
             }
         }
 
+        // Preview-only interaction: print geometry and rendering remain unchanged.
+        function previewComponentBox(comp) {
+            const h = comp.size;
+            const w = comp.type === 'image' ? (comp.imgObj.width / comp.imgObj.height) * h : h;
+            return { x: 300 + comp.x - w / 2, y: 300 + comp.y - h / 2, w, h };
+        }
+        function selectPreviewComponent(id, scroll = true) {
+            selectedCompId = String(id);
+            updateUI();
+            drawPreview();
+            if (scroll) document.getElementById(`panel${id}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+        function setComponentPosition(id, x, y) {
+            const xInput = document.getElementById(`x${id}`);
+            const yInput = document.getElementById(`y${id}`);
+            if (!xInput || !yInput) return;
+            [[xInput, x], [yInput, y]].forEach(([input, value]) => {
+                const rounded = Math.round(value);
+                input.min = Math.min(Number(input.min), rounded);
+                input.max = Math.max(Number(input.max), rounded);
+                input.value = rounded;
+            });
+            document.getElementById(`center${id}`).checked = false;
+            updateAndDraw();
+        }
+        function nudgeComponent(id, dx, dy, step = 1) {
+            const x = document.getElementById(`x${id}`);
+            const y = document.getElementById(`y${id}`);
+            if (x && y) setComponentPosition(id, Number(x.value) + dx * step, Number(y.value) + dy * step);
+        }
+        function previewPoint(event) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: (event.clientX - rect.left) * canvas.width / rect.width,
+                y: (event.clientY - rect.top) * canvas.height / rect.height };
+        }
+        function hitPreview(point) {
+            return getActiveComponents().reverse().find(comp => {
+                const box = previewComponentBox(comp);
+                return point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h;
+            });
+        }
+        canvas.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || previewDrag) return;
+            const point = previewPoint(event);
+            const comp = hitPreview(point);
+            canvas.focus({ preventScroll: true });
+            if (!comp) return;
+            event.preventDefault();
+            selectPreviewComponent(comp.id);
+            previewDrag = { id: comp.id, pointerId: event.pointerId, start: point, x: comp.x, y: comp.y };
+            canvas.setPointerCapture(event.pointerId);
+            canvas.style.cursor = 'grabbing';
+        });
+        canvas.addEventListener('pointermove', event => {
+            const point = previewPoint(event);
+            if (previewDrag && previewDrag.pointerId === event.pointerId) {
+                const dx = point.x - previewDrag.start.x;
+                const dy = point.y - previewDrag.start.y;
+                if (dx || dy) setComponentPosition(previewDrag.id, previewDrag.x + dx, previewDrag.y + dy);
+            } else if (!previewDrag) canvas.style.cursor = hitPreview(point) ? 'grab' : 'default';
+        });
+        function finishPreviewDrag(event) {
+            if (!previewDrag || previewDrag.pointerId !== event.pointerId) return;
+            previewDrag = null;
+            if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+            canvas.style.cursor = hitPreview(previewPoint(event)) ? 'grab' : 'default';
+        }
+        canvas.addEventListener('pointerup', finishPreviewDrag);
+        canvas.addEventListener('pointercancel', finishPreviewDrag);
+        canvas.addEventListener('lostpointercapture', finishPreviewDrag);
+        canvas.addEventListener('pointerleave', () => { if (!previewDrag) canvas.style.cursor = 'default'; });
+        document.addEventListener('keydown', event => {
+            const directions = { ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowRight: [1, 0] };
+            if (!selectedCompId || !directions[event.key] || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+            if (!getActiveComponents().some(comp => comp.id === String(selectedCompId))) return;
+            event.preventDefault();
+            nudgeComponent(selectedCompId, ...directions[event.key], event.shiftKey ? 10 : 1);
+        });
+
         function drawPreview() {
+            renderWorksheetHintPicker();
             canvas.width = 600;
             canvas.height = 600;
             ctx.fillStyle = '#FFFFFF';
@@ -1850,6 +2085,19 @@
             activeComps.forEach(comp => {
                 drawComponent(ctx, comp, cx + comp.x, cy + comp.y);
             });
+            const selected = activeComps.find(comp => comp.id === String(selectedCompId));
+            if (selected) {
+                const box = previewComponentBox(selected);
+                ctx.save();
+                ctx.setLineDash([8, 4]);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 5;
+                ctx.strokeRect(box.x - 5, box.y - 5, box.w + 10, box.h + 10);
+                ctx.strokeStyle = '#4f46e5';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(box.x - 5, box.y - 5, box.w + 10, box.h + 10);
+                ctx.restore();
+            }
         }
 
         window.removeQueue = function(id) {
@@ -1924,7 +2172,7 @@
             const uniqueId = Date.now().toString() + Math.floor(Math.random() * 1000);
             const compsCopy = comps.map(c => ({...c}));
             
-            printQueue.push({ id: uniqueId, name: name, comps: compsCopy, qty: qty });
+            printQueue.push({ id: uniqueId, name: name, comps: compsCopy, qty: qty, lessonName: currentLessonName || inferLessonNameForWord(name) || undefined });
             renderQueueUI();
         });
 
@@ -1940,6 +2188,7 @@
         }
 
         function renderQueueUI() {
+            renderWorksheetHintPicker();
             let usedA = 0;
             let usedB = 0;
             const students = getStudentCount();
@@ -1968,6 +2217,8 @@
 
                 let htmlStr = '';
                 printQueue.forEach(item => {
+                    const itemLesson = getLessonNameForQueueItem(item);
+                    const lessonTag = itemLesson ? `<span class="ml-1 text-[10px] font-normal text-slate-500 bg-slate-100 border border-slate-200 rounded px-1 py-0.5">${escapeHtml(itemLesson)}</span>` : '';
                     // 清單項目顯示「單份」數量，用量欄顯示「乘以學生數」後的結果
                     const aBase = item.comps.filter(c => c.target === 'A').length * item.qty;
                     const bBase = item.comps.filter(c => c.target === 'B').length * item.qty;
@@ -1984,10 +2235,10 @@
                     <li draggable="true" data-id="${item.id}" class="flex justify-between items-center bg-white p-2 rounded shadow-sm border border-indigo-100 cursor-move hover:shadow-md hover:border-indigo-300 transition-all">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="text-gray-300 hover:text-gray-500 flex-shrink-0" title="拖曳以排序">☰</span>
-                            <span class="font-bold text-gray-700 truncate">${item.name} <span class="text-indigo-600 font-normal">x ${item.qty}</span>${studentSuffix}</span>
+                            <span class="font-bold text-gray-700 truncate">${item.name}${lessonTag} <span class="text-indigo-600 font-normal">x ${item.qty}</span>${studentSuffix}</span>
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
-                            <span class="text-[10px] text-gray-400">底${aTotal}/透${bTotal}</span>
+                            <span class="text-xs text-gray-400">底${aTotal}/透${bTotal}</span>
                             <button type="button" onclick="removeQueue('${item.id}')" class="text-red-400 hover:text-red-600 font-bold bg-red-50 rounded px-2 py-0.5 pointer-events-auto cursor-pointer">刪除</button>
                         </div>
                     </li>`;
@@ -2119,8 +2370,12 @@
 
         function getTransparentFillerItems() {
             const modes = getTransparentFillerModes();
-            if (!modes.length) return [];
-            const groups = modes.map(mode => mode === 'custom' ? getTransparentCustomItems() : (TRANSPARENT_FILLER_PRESETS[mode] || []).slice()).filter(arr => arr.length);
+            const customItems = getTransparentCustomItems();
+            // 輸入框裡有句子就一定列入，避免只勾了「自訂素材」、或勾選狀態沒跟上時印不出來。
+            const effectiveModes = modes.slice();
+            if (customItems.length && !effectiveModes.includes('custom')) effectiveModes.push('custom');
+            if (!effectiveModes.length) return [];
+            const groups = effectiveModes.map(mode => mode === 'custom' ? customItems : (TRANSPARENT_FILLER_PRESETS[mode] || []).slice()).filter(arr => arr.length);
             const mixed = [];
             const maxLen = Math.max(0, ...groups.map(arr => arr.length));
             for (let i = 0; i < maxLen; i++) {
@@ -2137,6 +2392,29 @@
                 deduped.push(item);
             });
             return deduped.slice(0, 200);
+        }
+
+        function groupFillerCellsByValue(pageLists, fillerKind, fillerItems) {
+            if (!pageLists || !pageLists.length || !fillerItems || !fillerItems.length) return;
+            pageLists.forEach(page => {
+                if (!page || !page.length) return;
+                const slots = [];
+                page.forEach((cell, i) => {
+                    if (cell && cell.kind === fillerKind) slots.push(i);
+                });
+                if (!slots.length) return;
+                const n = fillerItems.length;
+                const base = Math.floor(slots.length / n);
+                let extra = slots.length % n;
+                let idx = 0;
+                fillerItems.forEach(value => {
+                    const count = base + (extra > 0 ? 1 : 0);
+                    if (extra > 0) extra--;
+                    for (let k = 0; k < count && idx < slots.length; k++, idx++) {
+                        page[slots[idx]] = { kind: fillerKind, value };
+                    }
+                });
+            });
         }
 
         function containsEmojiChar(text) {
@@ -2214,7 +2492,7 @@
             const preview = document.getElementById('transparentPresetPreview');
             if (!status) return;
             const modes = getTransparentFillerModes();
-            if (customEl) customEl.classList.toggle('hidden', !modes.includes('custom'));
+            if (customEl) customEl.classList.remove('hidden');
             const layout = getTransparentLayoutInfo();
             const used = getUsedBCells();
             const usedOnLastPage = used % layout.totalCells;
@@ -2231,7 +2509,7 @@
                         emojiRewards: 'emoji＋獎勵語', animalEmojiRewards: '小動物＋獎勵語', symbols: '常用符號', custom: '自訂素材'
                     };
                     const labels = modes.map(m => labelMap[m] || m).join('、');
-                    preview.textContent = `25×25mm 半切格・已選 ${modes.length} 類：${labels}。將交錯輪流使用：${items.slice(0, 14).join('、')}${items.length > 14 ? '…' : ''}`;
+                    preview.textContent = `25×25mm 半切格・已選 ${modes.length} 類：${labels}。相同內容會排在一起：${items.slice(0, 14).join('、')}${items.length > 14 ? '…' : ''}`;
                 }
             }
             scheduleWorkspaceSave();
@@ -2268,24 +2546,24 @@
                 return lines.length <= maxLines ? lines : null;
             }
 
-            // 自訂語詞與較長的文字改用自動換行，避免字太小。
-            if (hasReadableText && safeText.length >= 5) {
+            // 教室用語多半是 5～8 字，在 25mm 格裡改成自動換行，避免縮太小看起來像空白。
+            if (hasReadableText && safeText.length >= 4) {
                 let chosen = null;
-                let chosenSize = 30;
-                const maxLines = safeText.length >= 9 ? 3 : 2;
-                for (let fontSize = Math.min(92, Math.floor(maxHeight * 0.42)); fontSize >= 28; fontSize -= 2) {
+                let chosenSize = 36;
+                const maxLines = safeText.length >= 9 ? 4 : 3;
+                for (let fontSize = Math.min(120, Math.floor(maxHeight * 0.5)); fontSize >= 22; fontSize -= 2) {
                     const lines = wrapByCharacters(fontSize, maxLines);
                     if (!lines) continue;
-                    const lineHeight = Math.round(fontSize * 1.18);
+                    const lineHeight = Math.round(fontSize * 1.16);
                     const totalHeight = lines.length * lineHeight;
-                    if (totalHeight <= maxHeight * 0.92) {
+                    if (totalHeight <= maxHeight * 0.94) {
                         chosen = lines;
                         chosenSize = fontSize;
                         break;
                     }
                 }
                 if (chosen) {
-                    const lineHeight = Math.round(chosenSize * 1.18);
+                    const lineHeight = Math.round(chosenSize * 1.16);
                     const startY = cy - ((chosen.length - 1) * lineHeight) / 2;
                     ctx.font = `bold ${chosenSize}px ${fontFamily}`;
                     chosen.forEach((line, idx) => {
@@ -2297,7 +2575,7 @@
             }
 
             let fontSize = isEmoji ? (safeText.length <= 2 ? 220 : (safeText.length <= 4 ? 160 : 118)) : (safeText.length <= 1 ? 180 : (safeText.length <= 3 ? 125 : 92));
-            while (fontSize > 30) {
+            while (fontSize > 22) {
                 ctx.font = `bold ${fontSize}px ${fontFamily}`;
                 const m = ctx.measureText(safeText);
                 if (m.width <= maxWidth * (isEmoji ? 0.98 : 0.96) && fontSize <= maxHeight * (isEmoji ? 0.98 : 0.9)) break;
@@ -2404,14 +2682,14 @@
             let drawList = [];
 
             if (printQueue.length > 0) {
-                printQueue.forEach(item => {
-                    const validComps = item.comps.filter(c => c.target === type);
-                    // ✅ 每個項目的數量乘以學生人數
-                    const effectiveQty = item.qty * students;
-                    for (let i = 0; i < effectiveQty; i++) {
-                        validComps.forEach(comp => drawList.push(comp));
-                    }
-                });
+                // ✅ 依學生排列：第 1 位學生的全部部件排完，才換第 2 位學生
+                for (let s = 0; s < students; s++) {
+                    printQueue.forEach(item => {
+                        const validComps = item.comps.filter(c => c.target === type);
+                        const qty = Math.max(1, parseInt(item.qty) || 1);
+                        for (let i = 0; i < qty; i++) validComps.forEach(comp => drawList.push(comp));
+                    });
+                }
                 if (drawList.length === 0) {
                     if (!(type === 'A' && getFillerWords().length > 0 && document.getElementById('fillRemainingA')?.checked !== false)) return null;
                 }
@@ -2560,11 +2838,14 @@
             const students = getStudentCount();
             const drawList = [];
             if (printQueue.length > 0) {
-                printQueue.forEach(item => {
-                    const validComps = item.comps.filter(c => c.target === 'A');
-                    const effectiveQty = item.qty * students;
-                    for (let i = 0; i < effectiveQty; i++) validComps.forEach(comp => drawList.push(comp));
-                });
+                // 依學生排列：一位學生的全部部件排完，才換下一位學生
+                for (let s = 0; s < students; s++) {
+                    printQueue.forEach(item => {
+                        const validComps = item.comps.filter(c => c.target === 'A');
+                        const qty = Math.max(1, parseInt(item.qty) || 1);
+                        for (let i = 0; i < qty; i++) validComps.forEach(comp => drawList.push(comp));
+                    });
+                }
             } else {
                 const activeComps = getActiveComponents().filter(c => c.target === 'A');
                 // 保留舊版「直接列印目前字形」的行為：沒有清單時，會填滿一整張底紙。
@@ -2722,6 +3003,7 @@
                 }
             }
             if (!pageCellLists.length) return [];
+            groupFillerCellsByValue(pageCellLists, 'transparentFiller', fillerItems);
 
             const pages = [];
             pageCellLists.forEach(cells => {
@@ -2765,6 +3047,73 @@
                 pages.push(c);
             });
             return pages;
+        }
+
+        function isLowerGradeWorksheet() {
+            return document.getElementById('worksheetLayoutMode')?.value === 'lower_grade';
+        }
+
+        function updateWorksheetLayoutUI() {
+            const simple = isLowerGradeWorksheet();
+            document.getElementById('worksheetLowerGradeOptions')?.classList.toggle('hidden', !simple);
+            ['btnWordMode_sticker', 'btnWordMode_choice', 'btnWordMode_create', 'worksheetChoiceMap', 'worksheetPaginationMode'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.disabled = simple; el.style.opacity = simple ? '0.45' : ''; }
+            });
+            // Original worksheet's dense controls are irrelevant to the simple layout.
+            ['btnModeC_low', 'worksheetShowTargetChar', 'btnWordMode_sticker', 'worksheetPaginationMode'].forEach(id => {
+                const el = document.getElementById(id);
+                const group = id === 'btnModeC_low' ? el?.parentElement : el?.closest('.bg-white');
+                group?.classList.toggle('hidden', simple);
+            });
+            document.getElementById('worksheetModeHint')?.classList.toggle('hidden', simple);
+            renderWorksheetHintPicker();
+            updateWorksheetPaginationHint();
+        }
+
+        function worksheetHintKey(item) {
+            return JSON.stringify([item.name || '', (item.comps || []).map(c => [c.type, c.char || '', c.fileName || ''])]);
+        }
+        function isWorksheetHintSelected(item, index) {
+            return worksheetHintSelections[worksheetHintKey(item)]?.[index] !== false;
+        }
+        function renderWorksheetHintPicker() {
+            const holder = document.getElementById('worksheetHintPicker');
+            if (!holder || !isLowerGradeWorksheet()) return;
+            const items = getWorksheetItems();
+            // Avoid replacing a focused checkbox or rebuilding on every drag/preview frame.
+            const signature = JSON.stringify(items.map(item => [worksheetHintKey(item), worksheetHintSelections[worksheetHintKey(item)]]));
+            if (holder.dataset.signature === signature) return;
+            holder.dataset.signature = signature;
+            holder.replaceChildren();
+            if (!items.length) { holder.textContent = '先編一個字或加入列印清單，就能勾選提示部件。'; return; }
+            items.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap items-center gap-2 text-xs text-emerald-900 bg-white rounded border border-emerald-200 p-2';
+                const title = document.createElement('strong');
+                title.textContent = `${item.name || '目前編字'}｜寫字提示：`;
+                row.appendChild(title);
+                (item.comps || []).forEach((comp, index) => {
+                    const label = document.createElement('label');
+                    label.className = 'inline-flex items-center gap-1 cursor-pointer border border-emerald-200 rounded px-2 py-1';
+                    const box = document.createElement('input');
+                    box.type = 'checkbox'; box.className = 'w-4 h-4 accent-emerald-600';
+                    box.checked = isWorksheetHintSelected(item, index);
+                    const text = document.createElement('span');
+                    text.textContent = comp.type === 'image' ? (comp.fileName || `圖片 ${index + 1}`) : (comp.char || `部件 ${index + 1}`);
+                    box.addEventListener('change', () => {
+                        const key = worksheetHintKey(item);
+                        const selections = (item.comps || []).map((_, i) => isWorksheetHintSelected(item, i));
+                        selections[index] = box.checked;
+                        worksheetHintSelections[key] = selections;
+                        // Keep focus; duplicate rows, if any, will refresh on the next UI update.
+                        holder.dataset.signature = '';
+                        scheduleWorkspaceSave();
+                    });
+                    label.append(box, text); row.appendChild(label);
+                });
+                holder.appendChild(row);
+            });
         }
 
         // ✅ 學習單模式切換
@@ -2834,7 +3183,7 @@
                 const btn = document.getElementById(`btnWordMode_${mode}`);
                 if (!btn) return;
                 const active = worksheetWordMode === mode;
-                btn.className = `py-1.5 px-1 text-[11px] font-bold rounded border border-emerald-300 ${active ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700'}`;
+                btn.className = `py-1.5 px-1 text-xs font-bold rounded border border-emerald-300 ${active ? 'bg-emerald-600 text-white' : 'bg-white text-emerald-700'}`;
             });
             const mapEl = document.getElementById('worksheetChoiceMap');
             if (mapEl) mapEl.classList.toggle('hidden', worksheetWordMode !== 'choice');
@@ -2909,6 +3258,51 @@
             }
         }
 
+
+        // ✅ 課次辨識：學習單依課次分開（貼紙仍合併列印）
+        function inferLessonNameForWord(wordName) {
+            const UNCAT = '未分類';
+            const realLessons = [];
+            let inUncat = false;
+            for (const lessonName of Object.keys(lessonCollections || {})) {
+                if (!lessonName || !String(lessonName).trim()) continue;
+                const words = Array.isArray(lessonCollections[lessonName]) ? lessonCollections[lessonName] : [];
+                if (!words.includes(wordName)) continue;
+                if (lessonName === UNCAT) inUncat = true;
+                else realLessons.push(lessonName);
+            }
+            if (realLessons.length === 1) return realLessons[0];
+            if (realLessons.length > 1) {
+                if (currentLessonName && realLessons.includes(currentLessonName)) return currentLessonName;
+                return realLessons[0];
+            }
+            if (inUncat || (lessonCollections && lessonCollections[UNCAT])) return UNCAT;
+            return currentLessonName || '';
+        }
+
+        function getLessonNameForQueueItem(item) {
+            if (item && typeof item.lessonName === 'string' && item.lessonName.trim()) return item.lessonName.trim();
+            return inferLessonNameForWord(item ? item.name : '');
+        }
+
+        function groupWorksheetItemsByLesson(items) {
+            const groups = [];
+            const byName = new Map();
+            (items || []).forEach(item => {
+                const lessonName = getLessonNameForQueueItem(item) || '';
+                if (!byName.has(lessonName)) {
+                    const group = { lessonName, items: [] };
+                    byName.set(lessonName, group);
+                    groups.push(group);
+                }
+                byName.get(lessonName).items.push(item);
+            });
+            return groups;
+        }
+
+        function sanitizeFileNamePart(value) {
+            return String(value || '').replace(/[\/\\:*?"<>|]/g, '_').trim();
+        }
 
         function getWorksheetItems() {
             let itemsToPrint = [];
@@ -3014,7 +3408,90 @@
             });
         }
 
+        // Low-grade paste box is deliberately empty: no base character or component hints.
+        function drawLowerGradePasteArea(ctx, item, x, y, w, h = w) {
+            ctx.save();
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4;
+            ctx.setLineDash([14, 10]); ctx.strokeRect(x, y, w, h);
+            ctx.restore();
+        }
+
+        // Hint parts retain their original 600×600 composition, ignoring sticker centering.
+        function drawLowerGradeWriteHint(ctx, item, x, y, size) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(x + 4, y + 4, size - 8, size - 8); ctx.clip();
+            ctx.translate(x, y); ctx.scale(size / 600, size / 600);
+            (item.comps || []).forEach((comp, index) => {
+                if (!isWorksheetHintSelected(item, index)) return;
+                ctx.save();
+                ctx.globalAlpha = 0.28;
+                ctx.filter = 'grayscale(1)';
+                drawComponent(ctx, { ...comp, color: '#94a3b8' }, 300 + (Number(comp.x) || 0), 300 + (Number(comp.y) || 0));
+                ctx.restore();
+            });
+            ctx.restore();
+        }
+
+        function renderLowerGradeWorksheetPage(ctx, items, pageIndex, pageCount, lessonName = '') {
+            const prompts = getWorksheetPromptOptions();
+            const lessonLabel = String(lessonName || '').trim();
+            ctx.save(); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 2480, 3508);
+            ctx.fillStyle = '#334155'; ctx.font = `bold 100px ${FONT_FAMILY}`;
+            ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+            ctx.fillText('國字部件拼貼學習單', 1240, 90);
+            if (lessonLabel) {
+                // 課次副標：位於標題與步驟說明之間，不影響姓名列（y=310）與第一列（y=420）
+                ctx.font = `bold 38px ${FONT_FAMILY}`; ctx.fillStyle = '#475569';
+                ctx.fillText(lessonLabel, 1240, 206, 1800);
+                ctx.font = `40px ${FONT_FAMILY}`; ctx.fillStyle = '#0f766e';
+                ctx.fillText('貼部件 → 寫一次 → 造詞', 1240, 256);
+            } else {
+                ctx.font = `46px ${FONT_FAMILY}`; ctx.fillStyle = '#0f766e';
+                ctx.fillText('貼部件 → 寫一次 → 造詞', 1240, 230);
+            }
+            ctx.font = `36px ${FONT_FAMILY}`; ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'left'; ctx.fillText('姓名：________________    日期：________________', 120, 310);
+            ctx.textAlign = 'right'; ctx.fillText(`第 ${pageIndex} / ${pageCount} 頁`, 2340, 310);
+            // 固定五列；末頁不足五字時保留空白，不改變每列的位置與大小。
+            items.forEach((item, idx) => {
+                const rowY = 420 + idx * 570;
+                // 貼部件框＝白色底貼一格（30×29.7mm），寫一次框同寬，學生才不會貼歪或貼出框。
+                const pasteW = Math.round(A_W), pasteH = Math.round(A_H);
+                const writeSize = pasteW;
+                const writeX = 880, writeY = rowY + 120;
+                const pasteX = 500 - Math.round(pasteW / 2), pasteY = writeY + Math.round((writeSize - pasteH) / 2);
+                const pasteSize = pasteW;
+                const phraseX = 1420, phraseW = 900;
+                ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3;
+                ctx.fillRect(70, rowY, 2340, 540); ctx.strokeRect(70, rowY, 2340, 540);
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#94a3b8'; ctx.font = `32px ${FONT_FAMILY}`;
+                ctx.fillText(String((pageIndex - 1) * 5 + idx + 1), 150, rowY + 48);
+                if (prompts.showTargetChar) {
+                    ctx.fillStyle = '#64748b'; ctx.fillText('目標字', 170, rowY + 180);
+                    ctx.font = `bold 90px ${FONT_FAMILY}`; ctx.fillStyle = '#1e293b';
+                    ctx.fillText(item.name || '字', 170, rowY + 285, 190);
+                }
+                drawLowerGradePasteArea(ctx, item, pasteX, pasteY, pasteW, pasteH);
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#0f766e'; ctx.font = `bold 42px ${FONT_FAMILY}`;
+                ctx.fillText('① 貼部件', pasteX + pasteSize / 2, rowY + 52);
+                ctx.fillText('② 寫一次', writeX + writeSize / 2, rowY + 52);
+                ctx.fillText('③ 造詞', phraseX + phraseW / 2, rowY + 52);
+                drawWriteBox(ctx, writeX, writeY, writeSize, null, '');
+                drawLowerGradeWriteHint(ctx, item, writeX, writeY, writeSize);
+                // 完整長方框，不加分格或第二次書寫。
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(phraseX, writeY, phraseW, writeSize);
+                drawStickerPhraseBox(ctx, phraseX, writeY, phraseW, writeSize);
+                drawWorksheetArrow(ctx, 790, rowY + 300);
+                drawWorksheetArrow(ctx, 1330, rowY + 300);
+            });
+            ctx.restore();
+        }
+
         function renderWorksheetPage(oCtx, items, pageIndex, pageCount, options = {}) {
+            if (isLowerGradeWorksheet()) return renderLowerGradeWorksheetPage(oCtx, items, pageIndex, pageCount, options.lessonName || '');
             const isHigh = worksheetMode === 'high';
             const promptOptions = getWorksheetPromptOptions();
             oCtx.fillStyle = '#FFFFFF';
@@ -3038,6 +3515,18 @@
                 oCtx.font = `bold 32px ${FONT_FAMILY}`;
                 oCtx.textAlign = 'right';
                 oCtx.fillText(`第 ${pageIndex} / ${pageCount} 頁`, 2340, 110);
+            }
+
+            const lessonLabel = String(options.lessonName || '').trim();
+            if (lessonLabel) {
+                // 課次標示：放在標題左側（小字），不移動 normalStartY
+                oCtx.save();
+                oCtx.fillStyle = '#0f766e';
+                oCtx.font = `bold 38px ${FONT_FAMILY}`;
+                oCtx.textAlign = 'left';
+                oCtx.textBaseline = 'top';
+                oCtx.fillText(lessonLabel, 140, 108, 520);
+                oCtx.restore();
             }
 
             const rowHeight = 540;
@@ -3163,7 +3652,7 @@
         }
 
         function getWorksheetPageGroups(items) {
-            const mode = document.getElementById('worksheetPaginationMode')?.value || 'balanced_review';
+            const mode = isLowerGradeWorksheet() ? 'standard' : (document.getElementById('worksheetPaginationMode')?.value || 'balanced_review');
             if (mode === 'standard') {
                 const groups = [];
                 for (let i = 0; i < items.length; i += 5) groups.push(items.slice(i, i + 5));
@@ -3186,40 +3675,51 @@
             const modeEl = document.getElementById('worksheetPaginationMode');
             const hint = document.getElementById('worksheetPaginationHint');
             if (!modeEl || !hint) return;
+            if (isLowerGradeWorksheet()) { hint.textContent = '低年級版固定每頁最多 5 字：6 字排成 5＋1，10 字排成 5＋5（可雙面列印）。'; return; }
             if (modeEl.value === 'standard') hint.textContent = '維持原本排法：每頁最多 5 個字，例如 7 個字會排成 5＋2。';
             else if (modeEl.value === 'balanced') hint.textContent = '平均分配各頁字數，例如 7 個字排成 4＋3、11 個字排成 4＋4＋3；字數較少的頁面會垂直置中。';
             else hint.textContent = '平均分配各頁字數，例如 7 個字排成 4＋3；最後一頁有空間時自動加入複習挑戰區。';
         }
 
+        // 回傳 canvas 陣列；每張 canvas 附 _worksheetMeta = { lessonName, pageIndex, pageCount, wordCount }
+        // 多課時每一課獨立分頁、頁碼、複習區，不會把兩課的字排在同一頁。
         function generateWorksheetCanvases() {
             const items = getWorksheetItems();
             if (!items.length) return [];
-            const plan = getWorksheetPageGroups(items);
-            const totalPages = plan.groups.length;
+            const lessonGroups = groupWorksheetItemsByLesson(items);
             const pages = [];
-            plan.groups.forEach((group, p) => {
-                const c = document.createElement('canvas');
-                c.width = 2480;
-                c.height = 3508;
-                const ctx = c.getContext('2d');
-                const isLastPage = p === totalPages - 1;
-                const showReview = plan.mode === 'balanced_review' && isLastPage && group.length < 5;
-                renderWorksheetPage(ctx, group, p + 1, totalPages, {
-                    showReview,
-                    centerRows: plan.mode === 'balanced'
+            lessonGroups.forEach(({ lessonName, items: lessonItems }) => {
+                if (!lessonItems.length) return;
+                const plan = getWorksheetPageGroups(lessonItems);
+                const totalPages = plan.groups.length;
+                plan.groups.forEach((group, p) => {
+                    const c = document.createElement('canvas');
+                    c.width = 2480;
+                    c.height = 3508;
+                    const ctx = c.getContext('2d');
+                    const isLastPage = p === totalPages - 1;
+                    const showReview = plan.mode === 'balanced_review' && isLastPage && group.length < 5;
+                    renderWorksheetPage(ctx, group, p + 1, totalPages, {
+                        showReview,
+                        centerRows: plan.mode === 'balanced',
+                        lessonName
+                    });
+                    c._worksheetMeta = { lessonName, pageIndex: p + 1, pageCount: totalPages, wordCount: lessonItems.length };
+                    pages.push(c);
                 });
-                pages.push(c);
             });
             return pages;
         }
 
         // 學習單渲染引擎（回傳第一頁，主要供舊流程相容使用）
         function renderWorksheet(oCtx, offCanvas) {
-            const items = getWorksheetItems();
-            if (!items.length) return null;
+            const allItems = getWorksheetItems();
+            if (!allItems.length) return null;
+            const firstLesson = groupWorksheetItemsByLesson(allItems)[0] || { lessonName: '', items: allItems };
+            const items = firstLesson.items;
             const plan = getWorksheetPageGroups(items);
             const firstGroup = plan.groups[0] || [];
-            renderWorksheetPage(oCtx, firstGroup, 1, plan.groups.length, { showReview: plan.mode === 'balanced_review' && plan.groups.length === 1 && firstGroup.length < 5, centerRows: plan.mode === 'balanced' });
+            renderWorksheetPage(oCtx, firstGroup, 1, plan.groups.length, { showReview: plan.mode === 'balanced_review' && plan.groups.length === 1 && firstGroup.length < 5, centerRows: plan.mode === 'balanced', lessonName: firstLesson.lessonName });
             return offCanvas;
         }
 
@@ -3306,6 +3806,194 @@
         }
 
 
+
+        const TEXTBOOK_CELL_MM = 19;
+        const TEXTBOOK_SAFE_MARGIN_MM = 5;
+
+        function parseTextbookWords(text) {
+            return String(text || '')
+                .split(/[\n\r,，、;；\s]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+        }
+
+        function getTextbookWordCopies() {
+            const el = document.getElementById('textbookWordCopies');
+            const n = parseInt(el && el.value, 10);
+            return Math.max(1, Math.min(40, n || getStudentCount()));
+        }
+
+        function syncTextbookWordCopiesDefault() {
+            const el = document.getElementById('textbookWordCopies');
+            if (el) el.value = getStudentCount();
+        }
+
+        function getTextbookLayoutInfo() {
+            const cellWmm = TEXTBOOK_CELL_MM;
+            const cellHmm = TEXTBOOK_CELL_MM;
+            const safeBorderMm = TEXTBOOK_SAFE_MARGIN_MM;
+            const usableW = 210 - safeBorderMm * 2;
+            const usableH = 297 - safeBorderMm * 2;
+            const cols = Math.max(1, Math.floor(usableW / cellWmm));
+            const rows = Math.max(1, Math.floor(usableH / cellHmm));
+            const contentWmm = cols * cellWmm;
+            const contentHmm = rows * cellHmm;
+            const marginLmm = Math.max(safeBorderMm, (210 - contentWmm) / 2);
+            const marginTmm = Math.max(safeBorderMm, (297 - contentHmm) / 2);
+            return {
+                cols, rows, totalCells: cols * rows,
+                cellW: cellWmm * PX_PER_MM, cellH: cellHmm * PX_PER_MM,
+                marginL: marginLmm * PX_PER_MM, marginT: marginTmm * PX_PER_MM,
+                marginLmm, marginTmm, cellWmm, cellHmm, safeBorderMm
+            };
+        }
+
+        function getStoredTemplateComps(char) {
+            const stored = customTemplates[char];
+            if (!stored) return null;
+            const comps = Array.isArray(stored) ? stored : (stored.comps || null);
+            if (!Array.isArray(comps) || !comps.length) return null;
+            return comps;
+        }
+
+        async function buildTextbookStickerItems(words, mode) {
+            const items = [];
+            const missing = [];
+            const seenMissing = new Set();
+            for (const word of words) {
+                const chars = Array.from(String(word)).filter(ch => ch && !/[\s\u3000]/.test(ch));
+                for (const ch of chars) {
+                    if (mode === 'whole') {
+                        items.push({ kind: 'char', char: ch, word });
+                        continue;
+                    }
+                    const raw = getStoredTemplateComps(ch);
+                    if (!raw) {
+                        items.push({ kind: 'char', char: ch, word });
+                        if (!seenMissing.has(ch)) { seenMissing.add(ch); missing.push(ch); }
+                        continue;
+                    }
+                    const comps = await hydrateComponentsForStorage(raw);
+                    const active = comps.filter(comp => comp && comp.active !== false);
+                    if (!active.length) {
+                        items.push({ kind: 'char', char: ch, word });
+                        if (!seenMissing.has(ch)) { seenMissing.add(ch); missing.push(ch); }
+                        continue;
+                    }
+                    active.forEach(comp => items.push({ kind: 'comp', char: ch, word, comp }));
+                }
+            }
+            return { items, missing };
+        }
+
+        function drawTextbookWholeChar(ctx, ch, x, y, cellW, cellH) {
+            ctx.save();
+            ctx.fillStyle = '#000000';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const fontSize = Math.floor(Math.min(cellW, cellH) * 0.8);
+            ctx.font = `bold ${fontSize}px ${FONT_FAMILY}`;
+            ctx.fillText(ch, x + cellW / 2, y + cellH / 2);
+            ctx.restore();
+        }
+
+        function drawTextbookComponentInCell(ctx, comp, x, y, cellW, cellH) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x, y, cellW, cellH);
+            ctx.clip();
+            ctx.translate(x, y);
+            ctx.scale(cellW / 600, cellH / 600);
+            drawComponent(ctx, comp, 300 + (Number(comp.x) || 0), 300 + (Number(comp.y) || 0));
+            ctx.restore();
+        }
+
+        async function generateTextbookWordCanvases(options = {}) {
+            const words = options.words || parseTextbookWords(document.getElementById('textbookWordInput')?.value || '');
+            const mode = options.mode || document.getElementById('textbookWordMode')?.value || 'components';
+            const copies = options.copies != null ? Math.max(1, parseInt(options.copies, 10) || 1) : getTextbookWordCopies();
+            const layout = getTextbookLayoutInfo();
+            if (!words.length) {
+                return { pages: [], missing: [], words, copies, mode, layout, itemCount: 0, perCopy: 0 };
+            }
+            const { items: oneSet, missing } = await buildTextbookStickerItems(words, mode);
+            const drawList = [];
+            for (let i = 0; i < copies; i++) oneSet.forEach(item => drawList.push(item));
+            if (!drawList.length) {
+                return { pages: [], missing, words, copies, mode, layout, itemCount: 0, perCopy: oneSet.length };
+            }
+            const { cols, rows, totalCells, cellW, cellH, marginL, marginT } = layout;
+            const pageCount = Math.max(1, Math.ceil(drawList.length / totalCells));
+            const pages = [];
+            for (let p = 0; p < pageCount; p++) {
+                const c = document.createElement('canvas');
+                c.width = 2480;
+                c.height = 3508;
+                const xctx = c.getContext('2d');
+                xctx.fillStyle = '#FFFFFF';
+                xctx.fillRect(0, 0, c.width, c.height);
+                xctx.save();
+                xctx.strokeStyle = '#cbd5e1';
+                xctx.lineWidth = 2;
+                for (let row = 0; row < rows; row++) {
+                    for (let col = 0; col < cols; col++) {
+                        const x = marginL + col * cellW;
+                        const y = marginT + row * cellH;
+                        xctx.strokeRect(x, y, cellW, cellH);
+                    }
+                }
+                xctx.restore();
+                const slice = drawList.slice(p * totalCells, (p + 1) * totalCells);
+                for (let i = 0; i < slice.length; i++) {
+                    const row = Math.floor(i / cols);
+                    const col = i % cols;
+                    const x = marginL + col * cellW;
+                    const y = marginT + row * cellH;
+                    const cell = slice[i];
+                    if (cell.kind === 'comp') drawTextbookComponentInCell(xctx, cell.comp, x, y, cellW, cellH);
+                    else drawTextbookWholeChar(xctx, cell.char, x, y, cellW, cellH);
+                }
+                pages.push(c);
+            }
+            return { pages, missing, words, copies, mode, layout, itemCount: drawList.length, perCopy: oneSet.length };
+        }
+
+        async function executeTextbookWordOutput(action) {
+            try {
+                const words = parseTextbookWords(document.getElementById('textbookWordInput')?.value || '');
+                if (!words.length) {
+                    alert('請先在「課本語詞貼紙」輸入要練習的語詞，例如：劇場、光芒、陶器、晴朗。');
+                    return;
+                }
+                const result = await generateTextbookWordCanvases();
+                if (!result.pages.length) {
+                    alert('沒有可列印的格子，請確認語詞內容。');
+                    return;
+                }
+                const urls = result.pages.map(c => c.toDataURL('image/png'));
+                if (action === 'download') {
+                    urls.forEach((u, i) => {
+                        const link = document.createElement('a');
+                        link.download = `課本語詞貼紙_1.9cm_第${i + 1}頁_${Date.now()}.png`;
+                        link.href = u;
+                        link.click();
+                    });
+                    return;
+                }
+                const missingLine = (result.mode !== 'whole' && result.missing.length)
+                    ? `\n以下生字目前沒有部件範本，已改印整字（黑字）：${result.missing.join('、')}\n`
+                    : '';
+                const modeLine = result.mode === 'whole'
+                    ? '模式：整字（每字一格）。'
+                    : '模式：部件分開（每個部件一格，可疊貼組字）。';
+                if (!confirm(`即將列印：課本語詞貼紙（1.9×1.9 cm，A4 未切割）\n\n語詞：${result.words.join('、')}\n${modeLine}\n份數：${result.copies}\n每份 ${result.perCopy} 格，共 ${urls.length} 頁。${missingLine}\n格子為 19 × 19 mm，淡色格線對齊，剪下後可貼進課本語詞練習格。\n\n請確認：紙張 A4、縮放 100%（實際大小）、邊距 0。`)) return;
+                buildMultiPagePrintIframe(urls, '課本語詞貼紙');
+            } catch (error) {
+                console.error(error);
+                alert(`課本語詞貼紙產生失敗：${error && error.message ? error.message : error}`);
+            }
+        }
+
         function buildMultiPagePrintIframe(dataUrls, nameLabel) {
             let iframe = document.getElementById('printIframe');
             if (!iframe) {
@@ -3363,16 +4051,34 @@
                 if (!pages.length) { alert('請確認目前畫面或清單中有學習單內容！'); return; }
                 const urls = pages.map(c => c.toDataURL('image/png'));
                 if (action === 'download') {
-                    urls.forEach((u, i) => { const link=document.createElement('a'); link.download=`學習單_A4_第${i+1}頁_${Date.now()}.png`; link.href=u; link.click(); });
+                    urls.forEach((u, i) => {
+                        const meta = pages[i]._worksheetMeta || { lessonName: '', pageIndex: i + 1 };
+                        const lessonPart = sanitizeFileNamePart(meta.lessonName) || '練習紙';
+                        const link=document.createElement('a');
+                        link.download=`學習單_${lessonPart}_第${meta.pageIndex}頁.png`;
+                        link.href=u; link.click();
+                    });
                 } else {
-                    if (!confirm(`即將列印：學習單練習紙
-
+                    const lessonSummary = [];
+                    pages.forEach(c => {
+                        const meta = c._worksheetMeta || { lessonName: '', pageCount: 1, wordCount: 0 };
+                        const label = meta.lessonName || '未分類';
+                        const last = lessonSummary[lessonSummary.length - 1];
+                        if (last && last.meta === meta.lessonName) return;
+                        lessonSummary.push({ meta: meta.lessonName, line: `${label}：${meta.wordCount} 字、${meta.pageCount} 頁` });
+                    });
+                    if (!confirm(`即將列印：學習單練習紙（依課次分開）
+${lessonSummary.map(x => x.line).join('\n')}
 共 ${urls.length} 頁。
-新版版型：貼部件 → 兩次書寫 → 語詞三層次，並支援智慧均衡分頁與複習挑戰區。
+${isLowerGradeWorksheet() ? '低年級版：貼部件 → 寫一次 → 長方框造詞。每頁最多 5 字，10 字為 2 頁（可雙面列印）。' : '原版：貼部件 → 兩次書寫 → 語詞三層次，並支援智慧均衡分頁與複習挑戰區。'}
 
 請確認：紙張 A4、縮放 100%（實際大小）、邊距 0。`)) return;
                     buildMultiPagePrintIframe(urls, '學習單練習紙');
                 }
+                return;
+            }
+            if (type === 'D') {
+                executeTextbookWordOutput(action);
                 return;
             }
             const offCanvas = generateCanvas(type);
@@ -3490,6 +4196,15 @@
         updateTransparentShuffleUI();
 
 
+        document.getElementById('textbookWordInput')?.addEventListener('input', scheduleWorkspaceSave);
+        document.getElementById('textbookWordMode')?.addEventListener('change', scheduleWorkspaceSave);
+        document.getElementById('textbookWordCopies')?.addEventListener('input', () => {
+            const el = document.getElementById('textbookWordCopies');
+            if (!el) return;
+            el.value = Math.max(1, Math.min(40, parseInt(el.value, 10) || 1));
+        });
+        document.getElementById('worksheetLayoutMode')?.addEventListener('change', () => { updateWorksheetLayoutUI(); scheduleWorkspaceSave(); });
+        updateWorksheetLayoutUI();
         const worksheetShowTargetCharEl = document.getElementById('worksheetShowTargetChar');
         const worksheetShowGhostCharEl = document.getElementById('worksheetShowGhostChar');
         if (worksheetShowTargetCharEl) worksheetShowTargetCharEl.addEventListener('change', scheduleWorkspaceSave);
@@ -3512,24 +4227,33 @@
             if (outputCollapsedHint) outputCollapsedHint.classList.toggle('hidden', open);
         }
         btnToggleOutputPanel?.addEventListener('click', () => {
-            setOutputPanelOpen(outputPanelBody?.classList.contains('hidden'));
+            const open = outputPanelBody?.classList.contains('hidden');
+            setOutputPanelOpen(open);
+            try { localStorage.setItem('myOutputPanelOpen', open ? '1' : '0'); } catch (_) {}
         });
-        setOutputPanelOpen(false);
+        setOutputPanelOpen(localStorage.getItem('myOutputPanelOpen') !== '0');
 
         document.getElementById('btnExportBackup')?.addEventListener('click', exportBackupData);
         document.getElementById('backupFileInput')?.addEventListener('change', async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            let done = 0;
+            let restored = false;
             try {
-                if (!confirm('匯入備份會覆蓋目前瀏覽器裡儲存的收藏、課次與暫存畫面，確定要繼續嗎？')) {
+                if (!confirm(`要匯入 ${files.length} 個備份檔嗎？\n匯入會把檔案裡的課次與生字加進來，不會刪掉你已經有的其他課。\n若同一個生字兩邊都有，會用這次匯入的版本。\n（目前列印清單有內容時，不會被備份檔的畫面取代。）`)) {
                     e.target.value = '';
                     return;
                 }
-                await importBackupFile(file);
-                alert('✅ 已成功匯入備份。');
+                for (const file of files) {
+                    const result = await importBackupFile(file);
+                    if (result && result.restoredWorkspace) restored = true;
+                    done++;
+                }
+                const lessonCount = Object.keys(lessonCollections).filter(k => k !== '未分類').length;
+                alert(`✅ 已合併匯入 ${done} 個備份，現有課次都還在（目前共 ${lessonCount} 個課次）。` + (restored ? '\n列印清單原本是空的，已還原備份裡的暫存畫面。' : '\n目前列印清單沒有被更動。'));
             } catch (error) {
                 console.error(error);
-                alert(`❌ 匯入失敗：${error.message}`);
+                alert(`❌ 匯入失敗：${error.message}` + (done ? `\n（前面 ${done} 個檔案已成功合併）` : ''));
                 setAutosaveStatus('⚠️ 匯入備份失敗', 'red');
             } finally {
                 e.target.value = '';
@@ -3557,6 +4281,7 @@
                 updateTransparentFillerUI();
                 updateRowModeBadge();
                 setAutosaveStatus('💾 自動保存已啟用', 'emerald');
+                syncTextbookWordCopiesDefault();
             }
         })();
     </script>
